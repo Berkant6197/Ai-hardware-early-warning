@@ -1,0 +1,72 @@
+{
+  "dataset_samples": 600,
+  "fault_samples": 143,
+  "normal_samples": 457,
+  "metrics": {
+    "Static Threshold": {
+      "precision": 1.0,
+      "recall": 0.4336,
+      "f1_score": 0.6049,
+      "fpr": 0.0,
+      "tp": 62,
+      "fp": 0,
+      "fn": 81,
+      "tn": 457
+    },
+    "Isolation Forest": {
+      "precision": 0.75,
+      "recall": 0.4406,
+      "f1_score": 0.5551,
+      "fpr": 0.046,
+      "tp": 63,
+      "fp": 21,
+      "fn": 80,
+      "tn": 436
+    },
+    "Proposed Hybrid": {
+      "precision": 0.9795,
+      "recall": 1.0,
+      "f1_score": 0.9896,
+      "fpr": 0.0066,
+      "tp": 143,
+      "fp": 3,
+      "fn": 0,
+      "tn": 454
+    }
+  },
+  "early_warning_lead_sec": {
+    "Static Threshold": {
+      "Thermal Throttling": 6.0,
+      "VRAM Bottleneck": 0.0,
+      "RAM Leak": 0.0,
+      "Disk I/O Degradation": 0.0,
+      "WHEA Storm": 0.0
+    },
+    "Isolation Forest": {
+      "Thermal Throttling": 40.0,
+      "VRAM Bottleneck": 32.0,
+      "RAM Leak": 0.0,
+      "Disk I/O Degradation": 30.0,
+      "WHEA Storm": 0.0
+    },
+    "Proposed Hybrid": {
+      "Thermal Throttling": 40.0,
+      "VRAM Bottleneck": 34.0,
+      "RAM Leak": 40.0,
+      "Disk I/O Degradation": 30.0,
+      "WHEA Storm": 24.0
+    }
+  },
+  "avg_early_warning_lead_sec": {
+    "Static Threshold": 1.2,
+    "Isolation Forest": 20.4,
+    "Proposed Hybrid": 33.6
+  },
+  "sql_summarization_token_reduction": {
+    "raw_30_samples_bytes": 7251,
+    "summary_1m_bytes": 173,
+    "raw_est_tokens": 1813,
+    "summary_est_tokens": 43,
+    "token_reduction_percent": 97.61
+  }
+}

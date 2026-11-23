@@ -1,0 +1,31 @@
+# Node / NestJS / Frontend
+node_modules/
+dist/
+build/
+.vite/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Local Databases & Buffers
+*.sqlite
+*.sqlite3
+*.db
+collector/local_buffer.db
+backend/data/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,82 @@
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity({ name: 'telemetry_summaries' })
+export class TelemetrySummary {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Index()
+  @Column({ type: 'varchar', length: 128 })
+  host: string;
+
+  @Index()
+  @Column({ type: 'varchar', length: 16 })
+  windowType: '1m' | '5m' | '1h';
+
+  @Index()
+  @Column({ type: 'varchar', length: 64 })
+  windowStartIso: string;
+
+  @Column({ type: 'varchar', length: 64 })
+  windowEndIso: string;
+
+  @Column({ type: 'integer' })
+  sampleCount: number;
+
+  @Column({ type: 'float' })
+  cpuAvg: number;
+
+  @Column({ type: 'float' })
+  cpuMax: number;
+
+  @Column({ type: 'float' })
+  cpuP95: number;
+
+  @Column({ type: 'float' })
+  ramAvg: number;
+
+  @Column({ type: 'float' })
+  ramMax: number;
+
+  @Column({ type: 'float', nullable: true })
+  gpuLoadAvg: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  gpuLoadMax: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  gpuTempAvg: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  gpuTempMax: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  gpuTempSlopePerMin: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  gpuVramAvg: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  gpuVramMax: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  gpuPowerAvg: number | null;
+
+  @Column({ type: 'float', default: 0 })
+  diskReadAvg: number;
+
+  @Column({ type: 'float', default: 0 })
+  diskWriteAvg: number;
+
+  @Column({ type: 'integer', default: 0 })
+  errorCount: number;
+
+  @Column({ type: 'integer', default: 0 })
+  warningCount: number;
+
+  @Column({ type: 'integer', default: 0 })
+  criticalCount: number;
+
+  @Column({ type: 'float' })
+  healthScore: number;
+}
