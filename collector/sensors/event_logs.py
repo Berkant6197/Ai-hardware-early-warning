@@ -11,6 +11,7 @@ HARDWARE_SOURCES = (
     "DISK",
     "NTFS",
     "NVLDDMKM",
+    "DISPLAY",
     "VOLMGR",
     "BUGCHECK",
     "THERMALZONE",

@@ -124,6 +124,22 @@ export class AnomalyDetectorService {
 
     const gpuLoad = snapshot.gpuLoadPct ?? 0;
 
+    if (gpuTemp >= 75 && snapshot.gpuFanPct !== null && snapshot.gpuFanPct === 0) {
+      out.push({
+        category: 'GPU_FAN_FAILURE',
+        severity: 'CRITICAL',
+        component: 'GPU',
+        title: 'Kritik GPU Fan Durması / Soğutma Arızası Riski',
+        description: `GPU sıcaklığı ${gpuTemp}°C seviyesine yükselmişken fan hızı %0 görünüyor. Soğutma fanı sıkışmış, kablosu çıkmış veya fan kontrolcüsü arızalı olabilir.`,
+        confidence: 0.95,
+        metrics: {
+          gpuTempC: gpuTemp,
+          gpuFanPct: snapshot.gpuFanPct,
+          gpuLoadPct: gpuLoad,
+        },
+      });
+    }
+
     if (
       gpuTemp >= 86 ||
       (gpuTemp >= 80 && gpuLoad >= 85 && clockDropPct >= 15)

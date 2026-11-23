@@ -5,6 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppController } from './app.controller';
+import { AiAssistantModule } from './ai-assistant/ai-assistant.module';
+import { HealthReport } from './ai-assistant/entities/health-report.entity';
 import { AnalysisModule } from './analysis/analysis.module';
 import { AnomalyAlert } from './analysis/entities/anomaly-alert.entity';
 import { HardwareErrorEvent } from './telemetry/entities/hardware-error-event.entity';
@@ -27,6 +29,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
           HardwareErrorEvent,
           TelemetrySummary,
           AnomalyAlert,
+          HealthReport,
         ];
 
         if (dbType === 'postgres') {
@@ -59,6 +62,7 @@ import { TelemetryModule } from './telemetry/telemetry.module';
     }),
     TelemetryModule,
     AnalysisModule,
+    AiAssistantModule,
   ],
   controllers: [AppController],
 })

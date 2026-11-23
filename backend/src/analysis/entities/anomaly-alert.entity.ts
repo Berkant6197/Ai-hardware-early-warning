@@ -2,6 +2,7 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 export type AnomalyCategory =
   | 'THERMAL_THROTTLING'
+  | 'GPU_FAN_FAILURE'
   | 'VRAM_BOTTLENECK'
   | 'RAM_LEAK'
   | 'DISK_IO_DEGRADATION'
