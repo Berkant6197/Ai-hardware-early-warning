@@ -29,3 +29,6 @@ backend/data/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Local presentation materials (not tracked in repo)
+sunum/
