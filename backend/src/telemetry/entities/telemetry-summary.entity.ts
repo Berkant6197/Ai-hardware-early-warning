@@ -5,13 +5,18 @@ export class TelemetrySummary {
   @PrimaryGeneratedColumn()
   id: number;
 
+  // Legacy summaries lack provenance and may aggregate multiple devices.
+  @Index({ unique: true })
+  @Column({ type: 'text', nullable: true })
+  deviceWindowKey: string | null;
+
   @Index()
   @Column({ type: 'varchar', length: 128 })
   host: string;
 
   @Index()
   @Column({ type: 'varchar', length: 16 })
-  windowType: '1m' | '5m' | '1h';
+  windowType: '1m' | '5m' | '1h' | '1w';
 
   @Index()
   @Column({ type: 'varchar', length: 64 })
@@ -22,6 +27,12 @@ export class TelemetrySummary {
 
   @Column({ type: 'integer' })
   sampleCount: number;
+
+  @Column({ type: 'integer', nullable: true })
+  observedMinutes: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  underLoadSampleCount: number | null;
 
   @Column({ type: 'float' })
   cpuAvg: number;

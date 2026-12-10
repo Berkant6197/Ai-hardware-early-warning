@@ -11,17 +11,16 @@ def _parse_sensor_number(raw: str) -> Optional[float]:
     if not match:
         return None
     try:
-        return round(float(match.group(0).replace(",", ".")), 2)
+        return round(float(match.group(0).replace(",", ".")), 3)
     except ValueError:
         return None
 
 
 class ExtendedSensorCollector:
-    """Queries LibreHardwareMonitor HTTP JSON if available, else WMI thermal zones."""
+    """Reads CPU-identified LibreHardwareMonitor sensors."""
 
-    def __init__(self, lhm_url: str = "http://localhost:8085/data.json") -> None:
+    def __init__(self, lhm_url: str = "http://127.0.0.1:8085/data.json") -> None:
         self._lhm_url = lhm_url
-        self._wmi_disabled = False
 
     def _walk_lhm_node(
         self, node: Dict[str, Any], state: Dict[str, Any]
@@ -29,14 +28,23 @@ class ExtendedSensorCollector:
         text = (node.get("Text") or "").lower()
         value_str = node.get("Value") or ""
         parsed = _parse_sensor_number(value_str)
+        sensor_id = str(node.get("SensorId") or "")
+        is_cpu = sensor_id.startswith(("/amdcpu/", "/intelcpu/"))
 
         if parsed is not None:
-            if "cpu" in text and ("package" in text or "tctl" in text or "core" in text) and "°c" in value_str.lower():
-                if state["cpu_temp_c"] is None:
+            if is_cpu and node.get("Type") == "Temperature" and "°c" in value_str.lower():
+                priority = 0 if "tctl" in text or "package" in text else 1
+                previous = state.get("_temp_priority", 99)
+                if priority < previous or (priority == previous and parsed > (state["cpu_temp_c"] or 0)):
                     state["cpu_temp_c"] = parsed
-            elif ("vcore" in text or "cpu core" in text) and "v" in value_str.lower():
-                if state["cpu_voltage_v"] is None:
+                    state["cpu_temp_sensor_name"] = node.get("Text")
+                    state["cpu_temp_sensor_id"] = sensor_id
+                    state["_temp_priority"] = priority
+            elif is_cpu and node.get("Type") == "Voltage" and "core" in text:
+                priority = 0 if "svi" in text else 1
+                if priority < state.get("_voltage_priority", 99):
                     state["cpu_voltage_v"] = parsed
+                    state["_voltage_priority"] = priority
             elif "rpm" in value_str.lower():
                 state["fan_rpms"].append({"name": node.get("Text", "Fan"), "rpm": parsed})
 
@@ -56,34 +64,12 @@ class ExtendedSensorCollector:
                 "fan_rpms": [],
             }
             self._walk_lhm_node(payload, state)
+            state.pop("_temp_priority", None)
+            state.pop("_voltage_priority", None)
+            if state["cpu_temp_c"] is None:
+                state["source"] = "librehardwaremonitor_cpu_unavailable"
             return state
         except Exception:
-            return None
-
-    def _try_wmi_thermal(self) -> Optional[Dict[str, Any]]:
-        if self._wmi_disabled:
-            return None
-        try:
-            import wmi
-
-            client = wmi.WMI(namespace=r"root\wmi")
-            zones = client.MSAcpi_ThermalZoneTemperature()
-            temps_c = [
-                round((float(z.CurrentTemperature) / 10.0) - 273.15, 2)
-                for z in zones
-                if getattr(z, "CurrentTemperature", None) is not None
-            ]
-            if not temps_c:
-                return None
-            return {
-                "source": "wmi",
-                "cpu_temp_c": max(temps_c),
-                "cpu_voltage_v": None,
-                "fan_rpms": [],
-            }
-        except Exception:
-            # Avoid repeated COM access-denied overhead on non-elevated Windows sessions.
-            self._wmi_disabled = True
             return None
 
     def collect(self) -> Dict[str, Any]:
@@ -91,10 +77,6 @@ class ExtendedSensorCollector:
         lhm_data = self._try_lhm()
         if lhm_data is not None:
             return lhm_data
-
-        wmi_data = self._try_wmi_thermal()
-        if wmi_data is not None:
-            return wmi_data
 
         return {
             "source": "unavailable",

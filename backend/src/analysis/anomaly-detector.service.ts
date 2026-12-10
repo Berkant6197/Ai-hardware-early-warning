@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThanOrEqual, Repository } from 'typeorm';
+import { Between, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { CreateTelemetryDto } from '../telemetry/dto/create-telemetry.dto';
 import { HardwareErrorEvent } from '../telemetry/entities/hardware-error-event.entity';
+import { findHardwareEventsInWindow } from '../telemetry/hardware-events';
 import { TelemetrySnapshot } from '../telemetry/entities/telemetry-snapshot.entity';
 import {
   AnomalyAlert,
@@ -11,6 +12,8 @@ import {
   HardwareComponent,
 } from './entities/anomaly-alert.entity';
 import { linearSlopePerMin, meanStd, parseRawExtras, round2 } from './math.util';
+import { CONFIRMATION_SAMPLES, describeWorkload, MAX_SAMPLE_GAP_MS, sameWorkload } from './workload';
+import { sustainedProcessMemoryGrowth } from './memory-trend';
 
 interface CandidateAlert {
   category: AnomalyCategory;
@@ -35,30 +38,40 @@ export class AnomalyDetectorService {
     private readonly errorRepo: Repository<HardwareErrorEvent>,
   ) {}
 
-  async evaluateSnapshot(
-    snapshot: TelemetrySnapshot,
-    dto?: CreateTelemetryDto,
-  ): Promise<AnomalyAlert[]> {
+  async getRecentWindow(snapshot: TelemetrySnapshot, durationMs = 120_000, limit = 20) {
+    const timestampMs = Number(snapshot.timestampMs);
     const recentDesc = await this.snapshotRepo.find({
-      where: { host: snapshot.host },
+      where: { host: snapshot.host, timestampMs: Between(timestampMs - durationMs, timestampMs) },
       order: { timestampMs: 'DESC', id: 'DESC' },
-      take: 20,
+      take: limit,
     });
-
-    const window = [...recentDesc].reverse();
-    if (!window.some((s) => s.id === snapshot.id)) {
-      window.push(snapshot);
+    const window = [snapshot];
+    for (const sample of recentDesc) {
+      if (Number(sample.timestampMs) === timestampMs && sample.id >= snapshot.id) continue;
+      const gapMs = Number(window[window.length - 1].timestampMs) - Number(sample.timestampMs);
+      if (gapMs === 0) continue;
+      if (gapMs > MAX_SAMPLE_GAP_MS) break;
+      window.push(sample);
     }
+    return window.reverse();
+  }
+
+  async evaluateSnapshot(snapshot: TelemetrySnapshot, dto?: CreateTelemetryDto) {
+    const window = await this.getRecentWindow(snapshot);
+    const workloadState = describeWorkload(window);
+    const stableWorkload = workloadState !== 'TRANSITION' && workloadState !== 'INSUFFICIENT_DATA';
 
     const extras = parseRawExtras(snapshot.rawPayloadJson);
     const candidates: CandidateAlert[] = [];
 
-    this.checkThermalThrottling(snapshot, window, extras.gpuClockMhz, candidates);
-    this.checkVramBottleneck(snapshot, window, candidates);
-    this.checkRamLeak(snapshot, window, extras.swapPct, candidates);
-    this.checkDiskDegradation(snapshot, extras.readIops, extras.writeIops, candidates);
+    this.checkThermalThrottling(snapshot, window, extras.gpuClockMhz, stableWorkload, candidates);
+    this.checkVramBottleneck(snapshot, window, stableWorkload, candidates);
+    const memoryWindow = snapshot.ramUsagePct >= 72
+      ? await this.getRecentWindow(snapshot, 300_000, 1501) : window;
+    this.checkRamLeak(snapshot, memoryWindow, extras.swapPct, stableWorkload, candidates);
+    this.checkDiskDegradation(snapshot, window, extras.readIops, extras.writeIops, candidates);
     await this.checkWheaErrors(snapshot, dto, candidates);
-    this.checkMultivariateZScore(snapshot, window, candidates);
+    if (stableWorkload) this.checkMultivariateZScore(snapshot, window, candidates);
 
     const nowMs = Number(snapshot.timestampMs) || Date.now();
     const persisted: AnomalyAlert[] = [];
@@ -69,7 +82,7 @@ export class AnomalyDetectorService {
           host: snapshot.host,
           category: candidate.category,
           severity: candidate.severity,
-          detectedAtMs: MoreThanOrEqual(nowMs - ALERT_COOLDOWN_MS),
+          detectedAtMs: Between(nowMs - ALERT_COOLDOWN_MS, nowMs),
         },
         order: { id: 'DESC' },
       });
@@ -96,24 +109,26 @@ export class AnomalyDetectorService {
       persisted.push(saved);
     }
 
-    return persisted;
+    return { alerts: persisted, workloadState };
   }
 
   private checkThermalThrottling(
     snapshot: TelemetrySnapshot,
     window: TelemetrySnapshot[],
     currentClockMhz: number | null,
+    stableWorkload: boolean,
     out: CandidateAlert[],
   ): void {
     const gpuTemp = snapshot.gpuTempC;
     if (gpuTemp === null) return;
 
-    const tempPoints = window
+    const comparable = window.filter((s) => sameWorkload(s, snapshot));
+    const tempPoints = comparable
       .filter((s): s is TelemetrySnapshot & { gpuTempC: number } => s.gpuTempC !== null)
       .map((s) => ({ tMs: Number(s.timestampMs), val: s.gpuTempC }));
     const tempSlope = linearSlopePerMin(tempPoints);
 
-    const clocks = window
+    const clocks = comparable
       .map((s) => parseRawExtras(s.rawPayloadJson).gpuClockMhz)
       .filter((c): c is number => c !== null && c > 0);
     const peakClock = clocks.length ? Math.max(...clocks) : null;
@@ -124,7 +139,11 @@ export class AnomalyDetectorService {
 
     const gpuLoad = snapshot.gpuLoadPct ?? 0;
 
-    if (gpuTemp >= 75 && snapshot.gpuFanPct !== null && snapshot.gpuFanPct === 0) {
+    const recent = window.slice(-CONFIRMATION_SAMPLES);
+    const fanStoppedUnderLoad = recent.length === CONFIRMATION_SAMPLES && recent.every(
+      (s) => (s.gpuTempC ?? 0) >= 75 && (s.gpuLoadPct ?? 0) >= 50 && s.gpuFanPct === 0,
+    );
+    if (snapshot.gpuFanPct === 0 && (gpuTemp >= 86 || fanStoppedUnderLoad)) {
       out.push({
         category: 'GPU_FAN_FAILURE',
         severity: 'CRITICAL',
@@ -140,17 +159,15 @@ export class AnomalyDetectorService {
       });
     }
 
-    if (
-      gpuTemp >= 86 ||
-      (gpuTemp >= 80 && gpuLoad >= 85 && clockDropPct >= 15)
-    ) {
+    const clockDropUnderLoad = stableWorkload && gpuTemp >= 80 && gpuLoad >= 85 && clockDropPct >= 15;
+    if (gpuTemp >= 86 || clockDropUnderLoad) {
       out.push({
         category: 'THERMAL_THROTTLING',
         severity: 'CRITICAL',
         component: 'GPU',
-        title: 'Aktif GPU Termal Darboğazı (Thermal Throttling)',
+        title: clockDropUnderLoad ? 'GPU Yük Altında Saat Hızı Düşüşü' : 'Kritik GPU Sıcaklığı',
         description: `GPU sıcaklığı ${gpuTemp}°C seviyesine ulaştı${
-          clockDropPct >= 15
+          clockDropUnderLoad
             ? ` ve çekirdek saat hızı zirve değere göre %${clockDropPct} düştü`
             : ''
         }. Performans kaybı ve donanım yorulması riski yüksek.`,
@@ -163,7 +180,8 @@ export class AnomalyDetectorService {
           tempSlopePerMin: tempSlope,
         },
       });
-    } else if (gpuTemp >= 72 && tempSlope !== null && tempSlope >= 2.5) {
+    } else if (stableWorkload && gpuLoad >= 65 && comparable.length >= 5 &&
+               gpuTemp >= 78 && tempSlope !== null && tempSlope >= 2.5) {
       out.push({
         category: 'THERMAL_THROTTLING',
         severity: 'WARNING',
@@ -183,17 +201,20 @@ export class AnomalyDetectorService {
   private checkVramBottleneck(
     snapshot: TelemetrySnapshot,
     window: TelemetrySnapshot[],
+    stableWorkload: boolean,
     out: CandidateAlert[],
   ): void {
     const vram = snapshot.gpuVramPct;
     if (vram === null) return;
 
-    const vramPoints = window
+    const vramPoints = window.filter((s) => sameWorkload(s, snapshot))
       .filter((s): s is TelemetrySnapshot & { gpuVramPct: number } => s.gpuVramPct !== null)
       .map((s) => ({ tMs: Number(s.timestampMs), val: s.gpuVramPct }));
     const vramSlope = linearSlopePerMin(vramPoints);
 
-    if (vram >= 95) {
+    const recent = window.slice(-CONFIRMATION_SAMPLES);
+    if (recent.length < CONFIRMATION_SAMPLES) return;
+    if (recent.every((s) => (s.gpuVramPct ?? 0) >= 95)) {
       out.push({
         category: 'VRAM_BOTTLENECK',
         severity: 'CRITICAL',
@@ -203,7 +224,8 @@ export class AnomalyDetectorService {
         confidence: 0.92,
         metrics: { gpuVramPct: vram, vramSlopePerMin: vramSlope },
       });
-    } else if (vram >= 85 || (vram >= 75 && vramSlope !== null && vramSlope >= 3.0)) {
+    } else if (recent.every((s) => (s.gpuVramPct ?? 0) >= 85) ||
+               (stableWorkload && vram >= 75 && vramSlope !== null && vramSlope >= 3.0)) {
       out.push({
         category: 'VRAM_BOTTLENECK',
         severity: 'WARNING',
@@ -222,45 +244,47 @@ export class AnomalyDetectorService {
     snapshot: TelemetrySnapshot,
     window: TelemetrySnapshot[],
     swapPct: number,
+    stableWorkload: boolean,
     out: CandidateAlert[],
   ): void {
     const ram = snapshot.ramUsagePct;
-    const ramPoints = window.map((s) => ({
+    const ramPoints = window.filter((s) => sameWorkload(s, snapshot)).map((s) => ({
       tMs: Number(s.timestampMs),
       val: s.ramUsagePct,
     }));
     const ramSlope = linearSlopePerMin(ramPoints);
 
-    if (ram >= 92 || (ram >= 85 && swapPct >= 35)) {
+    const recent = window.slice(-CONFIRMATION_SAMPLES);
+    if (recent.length === CONFIRMATION_SAMPLES && recent.every((s) =>
+      s.ramUsagePct >= 92 || (s.ramUsagePct >= 85 && parseRawExtras(s.rawPayloadJson).swapPct >= 35),
+    )) {
       out.push({
         category: 'RAM_LEAK',
         severity: 'CRITICAL',
         component: 'RAM',
-        title: 'Kritik Bellek Doygunluğu / Olası Bellek Sızıntısı',
+        title: 'Kritik Bellek Doygunluğu',
         description: `RAM kullanımı %${ram} (Swap %${swapPct}). Bellek yetersizliği nedeniyle sistem yanıt süresi bozulabilir.`,
         confidence: 0.92,
         metrics: { ramUsagePct: ram, swapPct, ramSlopePerMin: ramSlope },
       });
-    } else if (
-      window.length >= 4 &&
-      ram >= 72 &&
-      ramSlope !== null &&
-      ramSlope >= 1.5
-    ) {
+    } else if (stableWorkload && ram >= 72) {
+      const growth = sustainedProcessMemoryGrowth(window);
+      if (!growth) return;
       out.push({
         category: 'RAM_LEAK',
         severity: 'WARNING',
         component: 'RAM',
-        title: 'Erken Uyarı: Sürekli Artan RAM Kullanım Trendi',
-        description: `RAM kullanımı %${ram} seviyesinde ve dakikada +${ramSlope}% oranında düzenli artıyor (olası bellek sızıntısı).`,
+        title: 'Erken Uyarı: Süreç Belleğinde Kalıcı Artış',
+        description: `${growth.processName} belleği ve toplam RAM kullanımı beş dakikalık gözlemde artış gösterdi. RAM %${ram}. Sürecin bellek davranışı incelenmeli.`,
         confidence: 0.83,
-        metrics: { ramUsagePct: ram, swapPct, ramSlopePerMin: ramSlope },
+        metrics: { ramUsagePct: ram, swapPct, ramSlopePerMin: ramSlope, ...growth },
       });
     }
   }
 
   private checkDiskDegradation(
     snapshot: TelemetrySnapshot,
+    window: TelemetrySnapshot[],
     readIops: number,
     writeIops: number,
     out: CandidateAlert[],
@@ -269,22 +293,27 @@ export class AnomalyDetectorService {
     const totalIops = round2(readIops + writeIops);
     const maxCap = snapshot.diskMaxUsagePct;
 
-    if (maxCap >= 95 || totalMbS >= 500 || totalIops >= 20_000) {
+    const recent = window.slice(-CONFIRMATION_SAMPLES);
+    const sustainedIo = recent.length === CONFIRMATION_SAMPLES && recent.every((s) => {
+      const extras = parseRawExtras(s.rawPayloadJson);
+      return s.diskReadMbS + s.diskWriteMbS >= 250 || extras.readIops + extras.writeIops >= 10_000;
+    });
+    if (maxCap >= 95) {
       out.push({
         category: 'DISK_IO_DEGRADATION',
         severity: 'CRITICAL',
         component: 'DISK',
-        title: 'Kritik Disk I/O Doygunluğu veya Kapasite Riski',
+        title: 'Kritik Disk Kapasite Riski',
         description: `Disk doluluğu %${maxCap}, toplam aktarım ${totalMbS} MB/s (${totalIops} IOPS).`,
         confidence: 0.9,
         metrics: { diskMaxUsagePct: maxCap, totalMbS, totalIops },
       });
-    } else if (maxCap >= 90 || totalMbS >= 250 || totalIops >= 10_000) {
+    } else if (maxCap >= 90 || sustainedIo) {
       out.push({
         category: 'DISK_IO_DEGRADATION',
-        severity: 'WARNING',
+        severity: maxCap >= 90 ? 'WARNING' : 'INFO',
         component: 'DISK',
-        title: 'Yüksek Disk G/Ç Yükü veya Kapasite Uyarısı',
+        title: maxCap >= 90 ? 'Yüksek Disk Doluluğu' : 'Sürekli Yüksek Disk G/Ç Yükü',
         description: `Disk doluluğu %${maxCap}, aktarım hızı ${totalMbS} MB/s (${totalIops} IOPS).`,
         confidence: 0.8,
         metrics: { diskMaxUsagePct: maxCap, totalMbS, totalIops },
@@ -298,15 +327,10 @@ export class AnomalyDetectorService {
     out: CandidateAlert[],
   ): Promise<void> {
     const hwErrors = dto?.hardware_errors || [];
-    if (hwErrors.length === 0 && snapshot.hardwareErrorCount === 0) {
-      return;
-    }
+    if (!hwErrors.length) return;
 
-    const recentErrors = await this.errorRepo.find({
-      where: { host: snapshot.host },
-      order: { id: 'DESC' },
-      take: 10,
-    });
+    const nowMs = Date.now();
+    const recentErrors = await findHardwareEventsInWindow(this.errorRepo, snapshot.host, nowMs - 60_000, nowMs + 5_001);
     const hasFatal = hwErrors.some(
       (e) => e.event_type === 'Error' || e.event_id === 18 || e.event_id === 41,
     );
@@ -323,13 +347,13 @@ export class AnomalyDetectorService {
           ? 'Kritik Donanım Hata Kaydı (WHEA / Kernel-Power)'
           : 'Erken Uyarı: Düzeltilmiş Donanım Hatası (WHEA)',
       description: `İşletim sistemi olay günlüğünde ${
-        hwErrors.length || snapshot.hardwareErrorCount
+        hwErrors.length
       } yeni donanım olayı tespit edildi (EventID: ${
         hwErrors.map((e) => e.event_id).join(', ') || 'log'
       }).`,
       confidence: severity === 'CRITICAL' ? 0.98 : 0.9,
       metrics: {
-        newEvents: hwErrors.length || snapshot.hardwareErrorCount,
+        newEvents: hwErrors.length,
         eventIds: hwErrors.map((e) => e.event_id),
         recentStoredCount: recentErrors.length,
       },
@@ -341,61 +365,58 @@ export class AnomalyDetectorService {
     window: TelemetrySnapshot[],
     out: CandidateAlert[],
   ): void {
-    const baseline = window.filter((s) => s.id !== snapshot.id);
+    const recent = window.slice(-CONFIRMATION_SAMPLES);
+    if (!recent.every((s) => sameWorkload(s, snapshot))) return;
+    const baseline = window.slice(0, -CONFIRMATION_SAMPLES).filter((s) => sameWorkload(s, snapshot));
     if (baseline.length < 8) return;
 
-    const pairs: Array<[string, number, number[]]> = [
-      ['cpuUsagePct', snapshot.cpuUsagePct, baseline.map((s) => s.cpuUsagePct)],
-      ['ramUsagePct', snapshot.ramUsagePct, baseline.map((s) => s.ramUsagePct)],
-      [
-        'diskTotalMbS',
-        snapshot.diskReadMbS + snapshot.diskWriteMbS,
-        baseline.map((s) => s.diskReadMbS + s.diskWriteMbS),
-      ],
+    const metrics: Array<[string, (s: TelemetrySnapshot) => number | null, number]> = [
+      ['cpuUsagePct', (s) => s.cpuUsagePct, 3],
+      ['ramUsagePct', (s) => s.ramUsagePct, 1],
+      ['diskTotalMbS', (s) => s.diskReadMbS + s.diskWriteMbS, 10],
+      ['gpuTempC', (s) => s.gpuTempC, 1.5],
     ];
 
-    if (snapshot.gpuTempC !== null) {
-      const gpuTemps = baseline
-        .map((s) => s.gpuTempC)
-        .filter((v): v is number => v !== null);
-      if (gpuTemps.length >= 6) {
-        pairs.push(['gpuTempC', snapshot.gpuTempC, gpuTemps]);
-      }
-    }
-
     const zScores: Record<string, number> = {};
-    const zVals: number[] = [];
-    for (const [name, current, hist] of pairs) {
+    let eligibleMetrics = 0;
+    for (const [name, value, floor] of metrics) {
+      const hist = baseline.map(value).filter((v): v is number => v !== null);
+      const candidates = recent.map(value).filter((v): v is number => v !== null);
+      if (hist.length < 8 || candidates.length !== CONFIRMATION_SAMPLES) continue;
+      eligibleMetrics++;
       const { mean, std } = meanStd(hist);
-      if (std < 0.25) continue;
-      const z = round2((current - mean) / std);
-      zScores[name] = z;
-      zVals.push(z);
+      const zValues = candidates.map((v) => (v - mean) / Math.max(std, floor));
+      if (zValues.every((z) => z >= 2.5)) zScores[name] = round2(Math.min(...zValues));
     }
 
+    const zVals = Object.values(zScores);
     if (zVals.length === 0) return;
     const rmsZ = round2(
-      Math.sqrt(zVals.reduce((sum, z) => sum + z * z, 0) / zVals.length),
+      Math.sqrt(zVals.reduce((sum, z) => sum + z * z, 0) / eligibleMetrics),
     );
     const maxAbsZ = round2(Math.max(...zVals.map((z) => Math.abs(z))));
+    // CPU, RAM allocation and I/O increases describe workload on their own.
+    // Temperature supplies an independent physical signal for a warning.
+    const hasThermalEvidence = zScores.gpuTempC !== undefined;
+    const severity: AnomalySeverity = hasThermalEvidence ? 'WARNING' : 'INFO';
 
-    if (rmsZ >= 3.5) {
+    if (hasThermalEvidence && zVals.length >= 2 && rmsZ >= 3.5) {
       out.push({
         category: 'MULTIVARIATE_ZSCORE',
         severity: 'CRITICAL',
         component: 'SYSTEM',
         title: 'Çok Değişkenli İstatistiksel Anomali Sıçraması',
-        description: `Birden fazla donanım metriği normal taban dağılımından keskin biçimde saptı (RMS Z=${rmsZ}, Max |Z|=${maxAbsZ}).`,
+          description: `Benzer yük koşullarına göre kalıcı istatistiksel sapma gözlendi (RMS Z=${rmsZ}, Max |Z|=${maxAbsZ}).`,
         confidence: 0.88,
         metrics: { rmsZ, maxAbsZ, zScores },
       });
     } else if (rmsZ >= 2.5 || maxAbsZ >= 3.2) {
       out.push({
         category: 'MULTIVARIATE_ZSCORE',
-        severity: 'WARNING',
+        severity,
         component: 'SYSTEM',
-        title: 'Çok Değişkenli Sapma Uyarısı',
-        description: `Telemetri profilinde normal pencereye göre istatistiksel sapma gözlendi (RMS Z=${rmsZ}, Max |Z|=${maxAbsZ}).`,
+        title: hasThermalEvidence ? 'Kalıcı Sıcaklık Sapması' : 'Kaynak Kullanımı Artışı',
+        description: `Telemetri, benzer yükteki ölçümlere göre art arda ${CONFIRMATION_SAMPLES} örnekte saptı (RMS Z=${rmsZ}, Max |Z|=${maxAbsZ}).`,
         confidence: 0.78,
         metrics: { rmsZ, maxAbsZ, zScores },
       });
@@ -406,16 +427,20 @@ export class AnomalyDetectorService {
     host?: string;
     severity?: string;
     unacknowledgedOnly?: boolean;
+    warningsOnly?: boolean;
+    sinceMs?: number;
     limit?: number;
   }) {
     const where: Record<string, unknown> = {};
     if (options.host) where.host = options.host;
     if (options.severity) where.severity = options.severity.toUpperCase();
+    else if (options.warningsOnly) where.severity = Not('INFO');
     if (options.unacknowledgedOnly) where.acknowledged = 0;
+    if (options.sinceMs !== undefined) where.detectedAtMs = MoreThanOrEqual(options.sinceMs);
 
     const rows = await this.alertRepo.find({
       where,
-      order: { id: 'DESC' },
+      order: { detectedAtMs: 'DESC', id: 'DESC' },
       take: options.limit ?? 50,
     });
 

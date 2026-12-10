@@ -5,7 +5,7 @@ Pamukkale Üniversitesi Bilgisayar Mühendisliği Lisans Tezi Projesi (Berkant A
 ## Proje Yapısı
 
 - `collector/` — **Katman 1:** Python Edge Telemetri Servisi, ön işleme (Z-score, trend eğimi), yerel SQLite tampon ve kontrollü arıza simülatörü
-- `backend/` — **Katman 2 & 3:** NestJS API, WebSocket canlı akışı, SQLite (`sql.js`) / PostgreSQL zaman serisi veritabanı, `1m/5m/1h` özetleme motoru, çok değişkenli anomali/sağlık skoru motoru ve RAG + SLCP + LLM Asistanı
+- `backend/` — **Katman 2 & 3:** NestJS API, WebSocket canlı akışı, SQLite (`sql.js`) / PostgreSQL zaman serisi veritabanı, cihaz bazlı `1m/5m/1h/1w` özetleri, yük durumuna duyarlı anomali motoru ve RAG + SLCP + LLM Asistanı
 - `experiments/` — **Değerlendirme:** Statik eşik vs. `scikit-learn` Isolation Forest vs. Önerilen Hibrit Motor karşılaştırma deneyleri
 - `docker-compose.yml` — Opsiyonel PostgreSQL / TimescaleDB kurulumu
 - `ROADMAP.md` — 6 haftalık detaylı tez yol haritası ve tez dokümanı inceleme notları
@@ -69,3 +69,26 @@ docker compose up -d
 ```
 
 Ardından `backend/.env` içinde `DB_TYPE=postgres` yapıp PostgreSQL bilgilerini girin.
+
+## Yük durumu ve haftalık özet
+
+CPU sıcaklığı için LibreHardwareMonitor ve onun PawnIO sürücüsü kullanılır. Yerel kurulum `backend/data/tools/LibreHardwareMonitor` klasöründedir. Veri sunucusu `127.0.0.1:8085` üzerinden çalışır. Toplayıcı CPU donanım kimliğini doğrular ve `Core (Tctl/Tdie)` veya `CPU Package` sensörünü öncelikli seçer. Seçilen sensör adı ve kimliği ham ölçümde tutulur. CPU sensörü bulunamazsa sıcaklık boş kalır.
+
+### Windows otomatik başlangıcı
+
+Bu bilgisayarda `Tez Hardware Telemetry` zamanlanmış görevi kuruludur. Kullanıcı Windows oturumunu açtıktan 20 saniye sonra `scripts/start-background.ps1` yönetici yetkisiyle gizli çalışır. LibreHardwareMonitor, 3001 portundaki backend ve iki saniyelik veri toplayıcı başlatılır. Görev çalışan süreçleri kontrol eder ve kapanan süreçleri 15 saniyelik denetimlerle yeniden başlatır.
+
+Veriler `backend/data/live-test/telemetry.sqlite`, başlangıç günlükleri `backend/data/autostart` içinde tutulur. Yerel rapor sağlayıcısı `rag-local` kullanılır. Proje klasörünün yolu değişirse görev yeniden kaydedilmelidir. Otomatik başlatmayı kapatmak için Windows Görev Zamanlayıcı'da bu görevi devre dışı bırakın. Çalışan gözetim görevini de sonlandırın. Önceden başlatılmış uygulama süreçleri ayrıca kapatılabilir.
+
+- `GET /api/telemetry/latest?host=PC` ve `telemetry:update` son ölçümle birlikte yük durumunu verir. Kısa aralıkta ani CPU, GPU veya disk değişimi geçiş olarak işaretlenir. Genel istatistiksel alarm için benzer yükte art arda üç sapma gerekir. Kritik sıcaklık ve yeni donanım olayları geçiş sırasında da değerlendirilir.
+- Geç ulaşan ölçümler geçmişte saklanır. Son ölçüm, veritabanına yazılma sırasından bağımsız olarak ölçüm zamanına göre seçilir. 60 saniyeden eski veri `STALE`, hiç ölçüm yoksa sağlık durumu `NO_DATA` olur. Bu durumlarda güncel sağlık skoru boştur.
+- `GET /api/telemetry/summaries?host=PC&window=1w` kaydedilmiş haftalık özetleri getirir. `POST /api/telemetry/summarize?host=PC&window=1w` son 168 saatin özetini hemen üretir. Zamanlayıcı dakika başında önceki dakikayı, saat başında son 168 saati her cihaz için ayrı özetler. `observedMinutes` ölçüm bulunan dakika aralıklarının sayısıdır. Ham kayıtlar ve eski sürümden kalan özetler diskte saklanır. Kaynağı doğrulanamayan eski özetler API'de gösterilmez ve mevcut ham kayıtlardan yeniden üretilebilir.
+- Haftalık geçmişi rapora katmak için `POST /api/assistant/report` isteğinde `{"host":"PC","period":"7d","provider":"rag-local"}` gönderin. Sohbet isteği de `period` alanını kabul eder. Güncel telemetri bulunmadığında haftalık geçmiş, güncel sağlık skorundan ayrı gösterilir.
+
+## Testler
+
+Backend klasöründe `npm test` geçici SQLite üzerinde API ve zamanlayıcı testlerini çalıştırır. Proje kökünde `python -m unittest discover -s collector` ile sensör gerektirmeyen toplayıcı testlerini çalıştırabilirsiniz.
+
+RAM artışı uyarısı için beş ardışık dakikalık aralıkta hem toplam RAM hem de aynı PID ve ada sahip sürecin bellek kullanımında kalıcı büyüme aranır. İlk beş süreç listesinde yeterli gözlemi bulunmayan süreçler için bu çıkarım yapılamaz. Kritik RAM/Swap doluluğu ayrıca değerlendirilir. Tek başına CPU, RAM veya disk kullanım artışı bilgi kaydı üretir. Kullanımın azalması genel Z-score uyarısı üretmez. Sıcaklık kuralları ve donanım olayları ayrı değerlendirilir.
+
+Kaydedilmiş bir oyun oturumunu sınamak için backend'i derledikten sonra proje kökünde `node experiments/replay_live_session.cjs backend/data/live-test` çalıştırın. Klasörde `telemetry.sqlite` ve `game_started/game_stopped` işaretlerini içeren `events.jsonl` bulunmalıdır. Sonuç `replay-results.json` dosyasına yazılır. Geliştirmede kullanılan kayıttaki sonuçları yeni oturumlarla da doğrulayın.

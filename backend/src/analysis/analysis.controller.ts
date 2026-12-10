@@ -11,6 +11,7 @@ import {
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { findLatestSnapshot, isLiveTelemetry } from '../telemetry/current-telemetry';
 import { TelemetrySnapshot } from '../telemetry/entities/telemetry-snapshot.entity';
 import { AnomalyDetectorService } from './anomaly-detector.service';
 import { HealthScoreService } from './health-score.service';
@@ -69,17 +70,18 @@ export class AnalysisController {
   @ApiOperation({ summary: 'Run anomaly detection on the latest stored snapshot' })
   @ApiQuery({ name: 'host', required: false })
   async evaluateLatest(@Query('host') host?: string) {
-    const latest = await this.snapshotRepo.findOne({
-      where: host ? { host } : {},
-      order: { id: 'DESC' },
-    });
+    const latest = await findLatestSnapshot(this.snapshotRepo, host);
     if (!latest) {
       throw new NotFoundException('No telemetry snapshots found to evaluate');
     }
-    const alerts = await this.anomalyDetector.evaluateSnapshot(latest);
+    const evaluation = isLiveTelemetry(latest.timestampMs)
+      ? await this.anomalyDetector.evaluateSnapshot(latest)
+      : null;
+    const alerts = evaluation?.alerts ?? [];
     return {
       snapshotId: latest.id,
       host: latest.host,
+      workloadState: evaluation?.workloadState ?? 'INSUFFICIENT_DATA',
       detectedCount: alerts.length,
       alerts,
     };

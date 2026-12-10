@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CreateTelemetryDto } from './dto/create-telemetry.dto';
-import { TelemetryService, WindowType } from './telemetry.service';
+import { SUMMARY_WINDOWS, TelemetryService, WindowType } from './telemetry.service';
 
 @ApiTags('Telemetry & Time-Series Summarization')
 @Controller('api/telemetry')
@@ -46,18 +46,18 @@ export class TelemetryController {
   }
 
   @Post('summarize')
-  @ApiOperation({ summary: 'Compute and persist a SQL time-series summary (1m, 5m, 1h)' })
-  @ApiQuery({ name: 'window', required: false, enum: ['1m', '5m', '1h'] })
+  @ApiOperation({ summary: 'Compute and persist a device-specific time-series summary' })
+  @ApiQuery({ name: 'window', required: false, enum: [...SUMMARY_WINDOWS] })
   @ApiQuery({ name: 'host', required: false })
   summarize(@Query('window') window?: WindowType, @Query('host') host?: string) {
     const validWindow: WindowType =
-      window === '5m' || window === '1h' ? window : '1m';
+      SUMMARY_WINDOWS.includes(window as WindowType) ? window as WindowType : '1m';
     return this.telemetryService.computeSummary(validWindow, host);
   }
 
   @Get('summaries')
   @ApiOperation({ summary: 'Fetch persisted SQL time-series summaries for LLM & dashboard' })
-  @ApiQuery({ name: 'window', required: false, enum: ['1m', '5m', '1h'] })
+  @ApiQuery({ name: 'window', required: false, enum: [...SUMMARY_WINDOWS] })
   @ApiQuery({ name: 'limit', required: false, example: 60 })
   @ApiQuery({ name: 'host', required: false })
   getSummaries(
@@ -66,7 +66,7 @@ export class TelemetryController {
     @Query('host') host?: string,
   ) {
     const validWindow: WindowType =
-      window === '5m' || window === '1h' ? window : '1m';
+      SUMMARY_WINDOWS.includes(window as WindowType) ? window as WindowType : '1m';
     const maxRows = Math.min(500, Math.max(1, Number(limit) || 60));
     return this.telemetryService.getSummaries(validWindow, maxRows, host);
   }

@@ -61,7 +61,7 @@ export class LlmProviderService {
     ctx: DiagnosticContext,
     preferred?: LlmProviderChoice,
   ): Promise<LlmReportResult> {
-    const target = this.resolveTarget(preferred);
+    const target = this.resolveTarget(ctx.healthScore.score === null ? 'rag-local' : preferred);
 
     if (target.provider === 'gemini') {
       try {
@@ -99,7 +99,7 @@ export class LlmProviderService {
     ctx: DiagnosticContext,
     preferred?: LlmProviderChoice,
   ): Promise<LlmChatResult> {
-    const target = this.resolveTarget(preferred);
+    const target = this.resolveTarget(ctx.healthScore.score === null ? 'rag-local' : preferred);
 
     if (target.provider === 'gemini') {
       try {
@@ -231,6 +231,15 @@ export class LlmProviderService {
 
   private synthesizeLocalReport(ctx: DiagnosticContext): StructuredReportOutput {
     const score = ctx.healthScore.score;
+    if (score === null) {
+      return {
+        riskLevel: 'UNKNOWN',
+        summaryTitle: ctx.latestSnapshot ? 'Son Ölçüm Güncel Değil' : 'Telemetri Bekleniyor',
+        executiveSummary: [this.describeMissingCurrentData(ctx), this.describeWeeklySummary(ctx)].filter(Boolean).join(' '),
+        rootCauseAnalysis: 'Güncel sağlık durumu belirlenemedi.',
+        recommendations: [],
+      };
+    }
     const hasCritical =
       ctx.activeAlerts.some((a) => a.severity === 'CRITICAL') || score < 55;
     const hasWarning =
@@ -277,6 +286,7 @@ export class LlmProviderService {
       ctx.activeAlerts.length
         ? `Aktif ${ctx.activeAlerts.length} erken uyarı/anomali kaydı ve ${ctx.recentErrors.length} donanım olay logu bulundu.`
         : 'Aktif kritik anomali veya donanım hata logu gözlenmedi.',
+      this.describeWeeklySummary(ctx),
     ]
       .filter(Boolean)
       .join(' ');
@@ -330,10 +340,15 @@ export class LlmProviderService {
     question: string,
     ctx: DiagnosticContext,
   ): string {
+    if (ctx.healthScore.score === null) {
+      return [this.describeMissingCurrentData(ctx), this.describeWeeklySummary(ctx)].filter(Boolean).join('\n');
+    }
     const q = question.toLowerCase();
     const latest = ctx.latestSnapshot;
     const c = ctx.healthScore.components;
     const lines: string[] = [];
+    const weeklySummary = this.describeWeeklySummary(ctx);
+    if (weeklySummary) lines.push(weeklySummary);
 
     lines.push(
       `Sisteminizin (${ctx.hostProfile.gpuName || ctx.host}) güncel Sağlık Skoru **${ctx.healthScore.score}/100 (${ctx.healthScore.status})** — Alt puanlar: CPU ${c.cpu}, GPU ${c.gpu}, RAM ${c.ram}, Disk ${c.disk}, Kararlılık ${c.stability}.`,
@@ -386,5 +401,19 @@ export class LlmProviderService {
     }
 
     return lines.join('\n');
+  }
+
+  private describeMissingCurrentData(ctx: DiagnosticContext): string {
+    const latest = ctx.latestSnapshot;
+    return latest
+      ? `Son ölçüm ${latest.timestampIso} zamanına ait. Güncel sağlık skoru için yeni telemetri bekleniyor.`
+      : 'Henüz ölçüm alınmadı. Güncel sağlık skoru için telemetri bekleniyor.';
+  }
+
+  private describeWeeklySummary(ctx: DiagnosticContext): string {
+    if (!ctx.weeklyRequested) return '';
+    const week = ctx.weeklySummary;
+    if (!week) return 'Son 7 gün için ölçüm bulunamadı.';
+    return `Son 7 gün (${week.windowStartIso} – ${week.windowEndIso}): ${week.observedMinutes} dakikada ${week.sampleCount} ölçüm alındı. ${week.underLoadSampleCount} örnekte yük vardı. CPU ortalaması %${week.cpuAvg}, en yüksek CPU kullanımı %${week.cpuMax}. ${week.errorCount} donanım olayı, ${week.warningCount} uyarı ve ${week.criticalCount} kritik uyarı kaydedildi.`;
   }
 }

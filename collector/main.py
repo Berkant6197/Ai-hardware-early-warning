@@ -82,6 +82,7 @@ def main() -> int:
     step = 0
     try:
         while max_count == 0 or step < max_count:
+            cycle_start = time.monotonic()
             snapshot: Dict[str, Any] = {
                 "timestamp": datetime.now(timezone.utc).astimezone().isoformat(),
                 "host_profile": host_profile,
@@ -114,6 +115,7 @@ def main() -> int:
                     gpu_temp = snapshot["gpu"][0]["temperature_c"] if snapshot["gpu"] else None
                     print(
                         f"[OK #{step + 1}] severity={sev} cpu={cpu}% ram={ram}% gpu_temp={gpu_temp}C errors={len(snapshot['hardware_errors'])}"
+                        f" disk={snapshot['disk'].get('collection_status', 'unknown')}"
                     )
                 else:
                     buffer.enqueue(snapshot)
@@ -123,7 +125,7 @@ def main() -> int:
 
             step += 1
             if max_count == 0 or step < max_count:
-                time.sleep(max(0.2, args.interval))
+                time.sleep(max(0.0, max(0.2, args.interval) - (time.monotonic() - cycle_start)))
     except KeyboardInterrupt:
         print("\nTelemetri toplayıcı durduruldu.")
 

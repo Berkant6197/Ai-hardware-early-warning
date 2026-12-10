@@ -1,4 +1,5 @@
 import { RagMatch } from './rag.service';
+import { ReportRiskLevel } from './entities/health-report.entity';
 
 export interface StructuredRecommendation {
   priority: 'HIGH' | 'MEDIUM' | 'LOW';
@@ -8,7 +9,7 @@ export interface StructuredRecommendation {
 }
 
 export interface StructuredReportOutput {
-  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  riskLevel: ReportRiskLevel;
   summaryTitle: string;
   executiveSummary: string;
   rootCauseAnalysis: string;
@@ -40,15 +41,29 @@ export interface DiagnosticContext {
     diskWriteMbS: number;
   } | null;
   healthScore: {
-    score: number;
+    score: number | null;
     status: string;
     sampleCount: number;
-    components: Record<string, number>;
+    components: Record<string, number | null>;
     correlations: Record<string, number | null>;
     trends: Record<string, number | null>;
     activeAlertCount: number;
     recentErrorCount: number;
   };
+  weeklyRequested: boolean;
+  weeklySummary: {
+    windowStartIso: string;
+    windowEndIso: string;
+    sampleCount: number;
+    observedMinutes: number | null;
+    underLoadSampleCount: number | null;
+    cpuAvg: number;
+    cpuMax: number;
+    gpuTempMax: number | null;
+    errorCount: number;
+    warningCount: number;
+    criticalCount: number;
+  } | null;
   summaries: Array<{
     windowType: string;
     windowStartIso: string;
@@ -91,6 +106,8 @@ function buildCompactContextBlock(ctx: DiagnosticContext): string {
     latestTelemetry: ctx.latestSnapshot,
     healthScore: ctx.healthScore,
     recentSqlSummaries: ctx.summaries.slice(0, 5),
+    weeklyRequested: ctx.weeklyRequested,
+    weeklySummary: ctx.weeklySummary,
     activeAlerts: ctx.activeAlerts.slice(0, 6),
     recentHardwareErrors: ctx.recentErrors.slice(0, 6),
     ragKnowledgeBase: ctx.ragMatches.map((m) => ({
@@ -116,6 +133,7 @@ export function buildReportPrompt(ctx: DiagnosticContext): {
     'Kurallar:',
     '1. Kesinlikle uydurma metrik veya olay ekleme; yalnızca verilen bağlama ve RAG bilgi tabanına dayan.',
     '2. İlgili RAG kayıtlarını [KB-...] koduyla referans göster.',
+    'Haftalık özet istenmişse tarih aralığını ve ölçüm alınan dakika sayısını belirt. Geçmiş olayları güncel sağlıktan ayır.',
     '3. Yanıtını SADECE geçerli JSON olarak ver (Markdown kod bloğu dışına metin yazma).',
     'Beklenen JSON şeması:',
     '{"riskLevel":"LOW|MEDIUM|HIGH|CRITICAL","summaryTitle":"...","executiveSummary":"...","rootCauseAnalysis":"...","recommendations":[{"priority":"HIGH|MEDIUM|LOW","component":"CPU|GPU|RAM|DISK|PSU|SYSTEM","title":"...","action":"..."}]}',
@@ -137,6 +155,7 @@ export function buildChatPrompt(
     'Sadece verilen canlı telemetri, SQL özetleri, hata logları ve RAG bilgi tabanı maddelerine dayanarak soruyu yanıtla.',
     'Teknik terim kullanırsan yanında mutlaka sade açıklamasını da ver (ör. "VRAM — ekran kartının kendi belleği").',
     'Referans aldığın RAG bilgi tabanı maddelerini [KB-...] şeklinde belirt.',
+    'Haftalık özet istenmişse yalnızca haftalık özetin desteklediği sonuçları ve veri kapsamını belirt.',
   ].join('\n');
 
   const userPrompt = `Kullanıcı Sorusu: "${question}"\n\nCanlı Sistem Bağlamı (SLCP + RAG):\n${buildCompactContextBlock(ctx)}`;

@@ -1,6 +1,6 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-export type ReportRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type ReportRiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | 'UNKNOWN';
 
 @Entity({ name: 'health_reports' })
 export class HealthReport {
@@ -21,8 +21,8 @@ export class HealthReport {
   @Column({ type: 'varchar', length: 64 })
   model: string;
 
-  @Column({ type: 'float' })
-  healthScore: number;
+  @Column({ type: 'float', nullable: true })
+  healthScore: number | null;
 
   @Column({ type: 'varchar', length: 16 })
   riskLevel: ReportRiskLevel;

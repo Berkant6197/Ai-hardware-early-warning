@@ -62,7 +62,7 @@ def apply_simulation(
         io_stats["write_iops"] = round(11200.0 + step * 1500.0, 1)
 
     elif scenario == "whea_storm":
-        now_iso = datetime.datetime.now().isoformat()
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         base_rec = 900000 + step * 10
         data["hardware_errors"].append(
             {

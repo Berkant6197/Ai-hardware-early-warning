@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { findLatestSnapshot } from '../telemetry/current-telemetry';
 import { AnomalyDetectorService } from '../analysis/anomaly-detector.service';
 import { HealthScoreService } from '../analysis/health-score.service';
 import { HardwareErrorEvent } from '../telemetry/entities/hardware-error-event.entity';
+import { findHardwareEventsInWindow } from '../telemetry/hardware-events';
 import { TelemetrySnapshot } from '../telemetry/entities/telemetry-snapshot.entity';
-import { TelemetrySummary } from '../telemetry/entities/telemetry-summary.entity';
+import { TelemetryService } from '../telemetry/telemetry.service';
 import { ChatQuestionDto, GenerateReportDto } from './dto/assistant.dto';
 import { HealthReport } from './entities/health-report.entity';
 import { LlmProviderService } from './llm-provider.service';
@@ -24,8 +26,7 @@ export class AiAssistantService {
     private readonly reportRepo: Repository<HealthReport>,
     @InjectRepository(TelemetrySnapshot)
     private readonly snapshotRepo: Repository<TelemetrySnapshot>,
-    @InjectRepository(TelemetrySummary)
-    private readonly summaryRepo: Repository<TelemetrySummary>,
+    private readonly telemetryService: TelemetryService,
     @InjectRepository(HardwareErrorEvent)
     private readonly errorRepo: Repository<HardwareErrorEvent>,
     private readonly healthScoreService: HealthScoreService,
@@ -38,29 +39,26 @@ export class AiAssistantService {
     host?: string,
     minutes = 15,
     userQuestion?: string,
+    includeWeekly = false,
   ): Promise<DiagnosticContext> {
-    const latest = await this.snapshotRepo.findOne({
-      where: host ? { host } : {},
-      order: { id: 'DESC' },
-    });
+    const latest = await findLatestSnapshot(this.snapshotRepo, host);
 
     const resolvedHost = host || latest?.host || 'localhost';
+    const nowMs = Date.now();
+    const cutoffMs = nowMs - minutes * 60_000;
     const health = await this.healthScoreService.getHealthScore(resolvedHost, minutes);
     const alerts = await this.anomalyDetector.getAlerts({
       host: resolvedHost,
-      unacknowledgedOnly: false,
+      unacknowledgedOnly: true,
+      warningsOnly: true,
+      sinceMs: cutoffMs,
       limit: 8,
     });
-    const recentErrors = await this.errorRepo.find({
-      where: { host: resolvedHost },
-      order: { id: 'DESC' },
-      take: 8,
-    });
-    const summaries = await this.summaryRepo.find({
-      where: { host: resolvedHost },
-      order: { id: 'DESC' },
-      take: 5,
-    });
+    const recentErrors = (await findHardwareEventsInWindow(
+      this.errorRepo, resolvedHost, cutoffMs, nowMs + 1,
+    )).slice(0, 8);
+    const summaries = await this.telemetryService.getSummaries('1m', 5, resolvedHost);
+    const weekly = includeWeekly ? await this.telemetryService.getWeeklySummary(resolvedHost) : null;
 
     let hostProfile: DiagnosticContext['hostProfile'] = {
       gpuName: latest?.gpuName || undefined,
@@ -119,6 +117,20 @@ export class AiAssistantService {
         activeAlertCount: health.activeAlertCount,
         recentErrorCount: health.recentErrorCount,
       },
+      weeklyRequested: includeWeekly,
+      weeklySummary: weekly ? {
+        windowStartIso: weekly.windowStartIso,
+        windowEndIso: weekly.windowEndIso,
+        sampleCount: weekly.sampleCount,
+        observedMinutes: weekly.observedMinutes,
+        underLoadSampleCount: weekly.underLoadSampleCount,
+        cpuAvg: weekly.cpuAvg,
+        cpuMax: weekly.cpuMax,
+        gpuTempMax: weekly.gpuTempMax,
+        errorCount: weekly.errorCount,
+        warningCount: weekly.warningCount,
+        criticalCount: weekly.criticalCount,
+      } : null,
       summaries: summaries.map((s) => ({
         windowType: s.windowType,
         windowStartIso: s.windowStartIso,
@@ -156,6 +168,8 @@ export class AiAssistantService {
     const ctx = await this.buildDiagnosticContext(
       dto.host,
       dto.minutes ?? 15,
+      undefined,
+      dto.period === '7d',
     );
     const { systemPrompt, userPrompt } = buildReportPrompt(ctx);
     const promptTokensEst = estimateTokens(systemPrompt + '\n' + userPrompt);
@@ -196,6 +210,7 @@ export class AiAssistantService {
     return {
       ...this.formatReport(saved),
       healthSnapshot: ctx.healthScore,
+      weeklySummary: ctx.weeklySummary,
     };
   }
 
@@ -210,7 +225,7 @@ export class AiAssistantService {
 
   async askAssistant(dto: ChatQuestionDto) {
     const startMs = Date.now();
-    const ctx = await this.buildDiagnosticContext(dto.host, 15, dto.question);
+    const ctx = await this.buildDiagnosticContext(dto.host, 15, dto.question, dto.period === '7d');
     const { systemPrompt, userPrompt } = buildChatPrompt(dto.question, ctx);
     const promptTokensEst = estimateTokens(systemPrompt + '\n' + userPrompt);
 
@@ -230,6 +245,7 @@ export class AiAssistantService {
       model: llmResult.model,
       healthScore: ctx.healthScore.score,
       status: ctx.healthScore.status,
+      weeklySummary: ctx.weeklySummary,
       citedKnowledgeIds: ctx.ragMatches.map((m) => m.entry.id),
       promptTokensEst,
       latencyMs: Date.now() - startMs,

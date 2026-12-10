@@ -2,6 +2,7 @@ import { Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 @Entity({ name: 'hardware_error_events' })
 @Unique('UQ_host_record_number', ['host', 'recordNumber'])
+@Index(['host', 'occurredAtMs'])
 export class HardwareErrorEvent {
   @PrimaryGeneratedColumn()
   id: number;
@@ -25,6 +26,9 @@ export class HardwareErrorEvent {
   @Index()
   @Column({ type: 'varchar', length: 64 })
   occurredAtIso: string;
+
+  @Column({ type: 'bigint', nullable: true })
+  occurredAtMs: number | null;
 
   @Column({ type: 'text' })
   message: string;

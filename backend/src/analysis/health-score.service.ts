@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThanOrEqual, Repository } from 'typeorm';
+import { MoreThanOrEqual, Not, Repository } from 'typeorm';
+import { findLatestSnapshot, isLiveTelemetry } from '../telemetry/current-telemetry';
 import { HardwareErrorEvent } from '../telemetry/entities/hardware-error-event.entity';
+import { findHardwareEventsInWindow } from '../telemetry/hardware-events';
 import { TelemetrySnapshot } from '../telemetry/entities/telemetry-snapshot.entity';
 import { AnomalyAlert } from './entities/anomaly-alert.entity';
 import {
@@ -33,46 +35,35 @@ export class HealthScoreService {
   async getHealthScore(host?: string, minutes = 15) {
     const nowMs = Date.now();
     const cutoffMs = nowMs - minutes * 60_000;
+    const latestKnown = await findLatestSnapshot(this.snapshotRepo, host);
+    const resolvedHost = host || latestKnown?.host || 'localhost';
 
     const snapshots = await this.snapshotRepo.find({
-      where: host
-        ? { host, timestampMs: MoreThanOrEqual(cutoffMs) }
-        : { timestampMs: MoreThanOrEqual(cutoffMs) },
+      where: { host: resolvedHost, timestampMs: MoreThanOrEqual(cutoffMs) },
       order: { timestampMs: 'ASC', id: 'ASC' },
     });
-
-    const resolvedHost =
-      host || (snapshots.length ? snapshots[snapshots.length - 1].host : 'localhost');
 
     const activeAlerts = await this.alertRepo.find({
       where: {
         host: resolvedHost,
         acknowledged: 0,
+        severity: Not('INFO'),
         detectedAtMs: MoreThanOrEqual(cutoffMs),
       },
       order: { id: 'DESC' },
     });
 
-    const recentErrors = await this.errorRepo.find({
-      where: { host: resolvedHost },
-      order: { id: 'DESC' },
-      take: 20,
-    });
+    const windowErrors = await findHardwareEventsInWindow(this.errorRepo, resolvedHost, cutoffMs, nowMs + 1);
 
-    const windowErrors = recentErrors.filter((e) => {
-      const ms = Date.parse(e.occurredAtIso);
-      return Number.isFinite(ms) && ms >= cutoffMs;
-    });
-
-    if (snapshots.length === 0) {
+    if (!snapshots.length || !latestKnown || !isLiveTelemetry(latestKnown.timestampMs, nowMs)) {
       return {
         host: resolvedHost,
-        timestampIso: new Date(nowMs).toISOString(),
-        sampleCount: 0,
-        score: 100,
-        status: 'HEALTHY',
+        timestampIso: latestKnown?.timestampIso ?? null,
+        sampleCount: snapshots.length,
+        score: null,
+        status: latestKnown ? 'STALE' : 'NO_DATA',
         weights: COMPONENT_WEIGHTS,
-        components: { cpu: 100, gpu: 100, ram: 100, disk: 100, stability: 100 },
+        components: { cpu: null, gpu: null, ram: null, disk: null, stability: null },
         correlations: {
           gpuLoad_vs_gpuTemp: null,
           gpuTemp_vs_gpuClock: null,
@@ -146,10 +137,6 @@ export class HealthScoreService {
     let diskScore = 100;
     if (latest.diskMaxUsagePct > 85) {
       diskScore -= (latest.diskMaxUsagePct - 85) * 1.5;
-    }
-    const diskThroughput = latest.diskReadMbS + latest.diskWriteMbS;
-    if (diskThroughput > 250) {
-      diskScore -= Math.min(25, (diskThroughput - 250) * 0.08);
     }
     diskScore -= alertPenalty('DISK');
 

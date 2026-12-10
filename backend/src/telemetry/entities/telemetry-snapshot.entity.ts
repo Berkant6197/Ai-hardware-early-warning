@@ -1,6 +1,7 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({ name: 'telemetry_snapshots' })
+@Index(['host', 'timestampMs'])
 export class TelemetrySnapshot {
   @PrimaryGeneratedColumn()
   id: number;

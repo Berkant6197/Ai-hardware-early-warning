@@ -95,20 +95,11 @@ class EdgePreprocessor:
             z = _z_score(self._windows[key], val)
             z_scores[key] = z
             self._windows[key].append((now, val))
-            if z is not None and abs(z) >= THRESHOLDS["z_score_crit"]:
-                flags.append(f"ZSCORE_SPIKE_{key.upper()}({z})")
-                escalate("CRITICAL")
-            elif z is not None and abs(z) >= THRESHOLDS["z_score_warn"]:
-                flags.append(f"ZSCORE_ELEVATED_{key.upper()}({z})")
-                escalate("WARNING")
 
-        # Threshold checks via uniform table
+        # The backend confirms workload-sensitive signals using consecutive samples.
         threshold_rules = [
-            ("CPU_USAGE", cpu_pct, THRESHOLDS["cpu_warn"], THRESHOLDS["cpu_crit"]),
-            ("RAM_USAGE", ram_pct, THRESHOLDS["ram_warn"], THRESHOLDS["ram_crit"]),
             ("DISK_CAPACITY", disk_max_pct, THRESHOLDS["disk_warn"], THRESHOLDS["disk_crit"]),
             ("GPU_TEMP", metrics["gpu_temp"], THRESHOLDS["gpu_temp_warn"], THRESHOLDS["gpu_temp_crit"]),
-            ("GPU_VRAM", metrics["vram_usage"], THRESHOLDS["vram_warn"], THRESHOLDS["vram_crit"]),
         ]
         for label, value, warn_lim, crit_lim in threshold_rules:
             if value is None:
@@ -122,12 +113,6 @@ class EdgePreprocessor:
 
         gpu_temp_slope = _linear_slope_per_min(self._windows["gpu_temp"])
         ram_slope = _linear_slope_per_min(self._windows["ram_usage"])
-        if gpu_temp_slope is not None and gpu_temp_slope >= THRESHOLDS["temp_slope_warn_c_per_min"]:
-            flags.append(f"THERMAL_RISING_TREND({gpu_temp_slope}C/min)")
-            escalate("WARNING")
-        if ram_slope is not None and ram_slope >= THRESHOLDS["ram_slope_warn_pct_per_min"]:
-            flags.append(f"RAM_GROWTH_TREND({ram_slope}%/min)")
-            escalate("WARNING")
 
         hw_errors = snapshot.get("hardware_errors") or []
         if hw_errors:

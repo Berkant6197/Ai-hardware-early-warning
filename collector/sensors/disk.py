@@ -1,10 +1,32 @@
 """Stateful disk partition, throughput (MB/s & IOPS), and WMI health collector."""
 
 import time
+import ctypes
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
 import psutil
+
+
+def _local_partitions():
+    if os.name != "nt":
+        return psutil.disk_partitions(all=False)
+    # Avoid querying removable, optical and disconnected network drives.
+    kernel = ctypes.windll.kernel32
+    mask = kernel.GetLogicalDrives()
+    result = []
+    for index in range(26):
+        if mask & (1 << index):
+            mount = chr(65 + index) + ":\\"
+            if kernel.GetDriveTypeW(ctypes.c_wchar_p(mount)) == 3:
+                result.append(SimpleNamespace(device=mount, mountpoint=mount, opts="", fstype="local"))
+    return result
 
 
 @lru_cache(maxsize=1)
@@ -34,12 +56,50 @@ class DiskCollector:
     def __init__(self) -> None:
         self._prev_time: Optional[float] = None
         self._prev_counters: Optional[Tuple[int, int, int, int]] = None
+        self._physical_drives = []
+        self._next_health_read = 0.0
 
     def collect(self) -> Dict[str, Any]:
+        now = time.monotonic()
+        read_health = now >= self._next_health_read
+        command = [sys.executable, str(Path(__file__).resolve()), "--probe"]
+        if read_health:
+            command.append("--health")
+            self._next_health_read = now + 60.0
+        try:
+            result = subprocess.run(
+                command, capture_output=True, text=True, encoding="utf-8",
+                timeout=2.0, check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            data = json.loads(result.stdout)
+        except (subprocess.SubprocessError, OSError, ValueError):
+            self._prev_time = None
+            self._prev_counters = None
+            return {"partitions": [], "physical_drives": [], "io_stats": {},
+                    "collection_status": "unavailable"}
+
+        if read_health:
+            self._physical_drives = data["physical_drives"]
+            self._next_health_read = now + 60.0
+        data["physical_drives"] = self._physical_drives
+        io = data["io_stats"]
+        current = tuple(io[key] for key in ("read_bytes", "write_bytes", "read_count", "write_count"))
+        sampled_at = data.pop("sampled_at")
+        if self._prev_time is not None and self._prev_counters is not None:
+            dt = max(sampled_at - self._prev_time, 1e-3)
+            for index, key in enumerate(("read_mb_s", "write_mb_s", "read_iops", "write_iops")):
+                divisor = 1024**2 if index < 2 else 1
+                io[key] = round(max(0, current[index] - self._prev_counters[index]) / dt / divisor, 3)
+        self._prev_time = sampled_at
+        self._prev_counters = current
+        return data
+
+    def _collect_direct(self, read_health=False) -> Dict[str, Any]:
         """Collect partition capacities, live I/O rates, and physical drive status."""
         partitions: List[Dict[str, Any]] = []
         gb = 1024**3
-        for part in psutil.disk_partitions(all=False):
+        for part in _local_partitions():
             if "cdrom" in part.opts.lower() or not part.fstype:
                 continue
             try:
@@ -60,38 +120,23 @@ class DiskCollector:
 
         now = time.monotonic()
         io_counters = psutil.disk_io_counters()
-        read_mb_s = 0.0
-        write_mb_s = 0.0
-        read_iops = 0.0
-        write_iops = 0.0
-
-        if io_counters:
-            current = (
-                io_counters.read_bytes,
-                io_counters.write_bytes,
-                io_counters.read_count,
-                io_counters.write_count,
-            )
-            if self._prev_time is not None and self._prev_counters is not None:
-                dt = max(now - self._prev_time, 1e-3)
-                mb = 1024**2
-                read_mb_s = round(max(0, current[0] - self._prev_counters[0]) / mb / dt, 3)
-                write_mb_s = round(max(0, current[1] - self._prev_counters[1]) / mb / dt, 3)
-                read_iops = round(max(0, current[2] - self._prev_counters[2]) / dt, 1)
-                write_iops = round(max(0, current[3] - self._prev_counters[3]) / dt, 1)
-
-            self._prev_time = now
-            self._prev_counters = current
-
         return {
             "partitions": partitions,
-            "physical_drives": _get_physical_disk_health(),
+            "physical_drives": _get_physical_disk_health() if read_health else [],
+            "collection_status": "ok" if io_counters else "unavailable",
+            "sampled_at": now,
             "io_stats": {
                 "read_bytes": io_counters.read_bytes if io_counters else 0,
                 "write_bytes": io_counters.write_bytes if io_counters else 0,
-                "read_mb_s": read_mb_s,
-                "write_mb_s": write_mb_s,
-                "read_iops": read_iops,
-                "write_iops": write_iops,
+                "read_count": io_counters.read_count if io_counters else 0,
+                "write_count": io_counters.write_count if io_counters else 0,
+                "read_mb_s": 0.0,
+                "write_mb_s": 0.0,
+                "read_iops": 0.0,
+                "write_iops": 0.0,
             },
         }
+
+
+if __name__ == "__main__" and "--probe" in sys.argv:
+    print(json.dumps(DiskCollector()._collect_direct("--health" in sys.argv)))

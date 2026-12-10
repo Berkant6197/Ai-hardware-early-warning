@@ -16,6 +16,11 @@ export class GenerateReportDto {
   @Max(1440)
   minutes?: number;
 
+  @ApiPropertyOptional({ enum: ['7d'], description: 'Include the selected device’s seven-day summary' })
+  @IsOptional()
+  @IsIn(['7d'])
+  period?: '7d';
+
   @ApiPropertyOptional({
     enum: ['auto', 'gemini', 'openai', 'rag-local'],
     default: 'auto',
@@ -37,6 +42,11 @@ export class ChatQuestionDto {
   @IsOptional()
   @IsString()
   host?: string;
+
+  @ApiPropertyOptional({ enum: ['7d'], description: 'Include the selected device’s seven-day summary' })
+  @IsOptional()
+  @IsIn(['7d'])
+  period?: '7d';
 
   @ApiPropertyOptional({
     enum: ['auto', 'gemini', 'openai', 'rag-local'],

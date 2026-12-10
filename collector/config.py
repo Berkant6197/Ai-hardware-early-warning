@@ -13,18 +13,8 @@ BUFFER_DB_PATH = str(BASE_DIR / "local_buffer.db")
 
 # Edge warning and critical thresholds
 THRESHOLDS = {
-    "cpu_warn": 85.0,
-    "cpu_crit": 95.0,
-    "ram_warn": 85.0,
-    "ram_crit": 95.0,
     "gpu_temp_warn": 80.0,
     "gpu_temp_crit": 88.0,
-    "vram_warn": 85.0,
-    "vram_crit": 95.0,
     "disk_warn": 85.0,
     "disk_crit": 95.0,
-    "z_score_warn": 2.5,
-    "z_score_crit": 3.5,
-    "temp_slope_warn_c_per_min": 3.0,
-    "ram_slope_warn_pct_per_min": 2.0,
 }

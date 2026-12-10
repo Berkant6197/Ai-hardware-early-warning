@@ -38,7 +38,7 @@ class WindowsEventLogCollector:
         flags = win32evtlog.EVENTLOG_BACKWARDS_READ | win32evtlog.EVENTLOG_SEQUENTIAL_READ
         collected: List[Dict[str, Any]] = []
         newest_seen: Optional[int] = None
-        cutoff = datetime.datetime.now() - datetime.timedelta(seconds=self._lookback_seconds)
+        cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=self._lookback_seconds)
 
         hand = None
         try:
@@ -49,6 +49,7 @@ class WindowsEventLogCollector:
             while events and not stop:
                 for event in events:
                     rec_num = int(event.RecordNumber)
+                    event_time = datetime.datetime.fromtimestamp(int(event.TimeGenerated), datetime.timezone.utc)
                     if newest_seen is None or rec_num > newest_seen:
                         newest_seen = rec_num
 
@@ -57,7 +58,6 @@ class WindowsEventLogCollector:
                             stop = True
                             break
                     else:
-                        event_time = datetime.datetime.fromtimestamp(int(event.TimeGenerated))
                         if event_time < cutoff:
                             stop = True
                             break
@@ -65,7 +65,6 @@ class WindowsEventLogCollector:
                     source = (event.SourceName or "").strip()
                     if any(key in source.upper() for key in HARDWARE_SOURCES):
                         event_id = int(event.EventID) & 0xFFFF
-                        event_time = datetime.datetime.fromtimestamp(int(event.TimeGenerated))
                         inserts = event.StringInserts or ()
                         msg = " | ".join(str(part).strip() for part in inserts if part)
                         collected.append(
