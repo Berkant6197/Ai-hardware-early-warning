@@ -8,6 +8,7 @@ export type AnomalyCategory =
   | 'DISK_IO_DEGRADATION'
   | 'WHEA_HARDWARE_ERROR'
   | 'CPU_SATURATION'
+  | 'TEST_NOTIFICATION'
   | 'MULTIVARIATE_ZSCORE';
 
 export type AnomalySeverity = 'INFO' | 'WARNING' | 'CRITICAL';

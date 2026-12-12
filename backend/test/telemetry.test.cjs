@@ -12,6 +12,8 @@ const { AppModule } = require('../dist/app.module');
 const { TelemetryService } = require('../dist/telemetry/telemetry.service');
 const { TelemetryGateway } = require('../dist/telemetry/telemetry.gateway');
 const { TelemetrySummary } = require('../dist/telemetry/entities/telemetry-summary.entity');
+const { TelemetrySnapshot } = require('../dist/telemetry/entities/telemetry-snapshot.entity');
+const { AnomalyAlert } = require('../dist/analysis/entities/anomaly-alert.entity');
 const { sustainedProcessMemoryGrowth } = require('../dist/analysis/memory-trend');
 
 const SECOND = 1_000;
@@ -47,7 +49,7 @@ test('telemetry, workload detection and reporting', async (t) => {
 
   function measure(host, timestamp, readings = {}) {
     const { cpu = 10, ram = 40, disk = 2, load = 10, temp = 50, fan = 30, vram = 30,
-      errors = [], noGpu = false, swap = 0 } = readings;
+      errors = [], noGpu = false, swap = 0, cpuTemp = null } = readings;
     return request('telemetry', 'POST', {
       timestamp: typeof timestamp === 'number' ? new Date(timestamp).toISOString() : timestamp,
       host_profile: { hostname: host },
@@ -59,9 +61,73 @@ test('telemetry, workload detection and reporting', async (t) => {
         vram_usage_percent: vram, clock_graphics_mhz: 1_500,
       }],
       hardware_errors: errors,
+      sensors: { cpu_temp_c: cpuTemp },
     }, timestamp === 'invalid' ? 400 : undefined);
   }
   const alerts = (host) => request(`analysis/alerts?host=${host}`);
+
+  await t.test('test notifications appear in the panel without affecting hardware assessments', async () => {
+    const host = 'notification-test';
+    await measure(host, Date.now() - 30 * SECOND);
+    const before = await request(`analysis/health-score?host=${host}`);
+    const alert = await request('analysis/alerts/test', 'POST');
+    assert.equal(alert.category, 'TEST_NOTIFICATION');
+    const groups = await request(`analysis/alerts/groups?host=${host}`);
+    assert.ok(groups.active.some((entry) => entry.id === alert.id));
+    const after = await request(`analysis/health-score?host=${host}`);
+    assert.equal(after.score, before.score);
+    assert.equal(after.activeAlertCount, 0);
+    const summary = await request(`telemetry/summarize?host=${host}&window=1m`, 'POST');
+    assert.equal(summary.warningCount, 0);
+  });
+
+  await t.test('groups active and historical alerts and shows RAM at the detection time', async () => {
+    const now = Date.now() - 10 * SECOND;
+    const host = 'alert-panel';
+    const source = app.get(DataSource);
+    const repo = source.getRepository(AnomalyAlert);
+    await request('telemetry', 'POST', {
+      timestamp: new Date(now).toISOString(), host_profile: { hostname: host },
+      cpu: { usage_percent: 34 }, ram: { usage_percent: 97, used_gb: 15.52, total_gb: 16 },
+      disk: {}, top_processes: [
+        { pid: 23, name: 'browser.exe', memory_percent: 14 },
+        { pid: 41, name: 'Photos.exe', memory_percent: 62.5 },
+      ],
+    });
+    await measure(host, now + 500, { ram: 49 });
+    const base = {
+      host, category: 'RAM_LEAK', severity: 'WARNING', component: 'RAM', title: 'RAM fixture',
+      description: 'RAM fixture', confidence: 0.8, metricsJson: '{}', acknowledged: 0,
+    };
+    const alertAt = (time, overrides = {}) => repo.save({
+      ...base, detectedAtMs: time, detectedAtIso: new Date(time).toISOString(), ...overrides,
+    });
+    const active = await alertAt(now);
+    const old = await alertAt(now - 16 * MINUTE);
+    const acknowledged = await alertAt(now - SECOND, { acknowledged: 1 });
+    await alertAt(now, { severity: 'INFO' });
+    const groups = await request(`analysis/alerts/groups?host=${host}`);
+    assert.deepEqual(groups.active.map((alert) => alert.id), [active.id]);
+    assert.deepEqual(groups.history.map((alert) => alert.id), [acknowledged.id, old.id]);
+    const details = await request(`telemetry/alert-context/${active.id}`);
+    assert.equal(details.memory.usagePct, 97);
+    assert.deepEqual(details.memory.processes[0], {
+      pid: 41, name: 'Photos.exe', memoryPct: 62.5, estimatedGb: 10,
+    });
+    assert.equal((await request(`telemetry/alert-context/${old.id}`)).memory, null);
+  });
+
+  await t.test('passes CPU temperature through reports, chat and daily history', async () => {
+    const stamp = Date.now() - SECOND;
+    await measure('cpu-context', stamp, { cpuTemp: 61.7 });
+    const summary = await request('telemetry/summarize?host=cpu-context&window=1d', 'POST');
+    assert.equal(summary.cpuTempMax, 61.7);
+    const report = await request('assistant/report', 'POST', { host: 'cpu-context', period: '7d' });
+    assert.match(report.executiveSummary, /CPU sıcaklığı 61\.7°C/);
+    assert.equal(report.weeklySummary.cpuTempMax, 61.7);
+    const chat = await request('assistant/chat', 'POST', { host: 'cpu-context', question: 'CPU sıcaklığı?' });
+    assert.match(chat.answer, /61\.7°C/);
+  });
 
   await t.test('archives late samples without emitting a live update or an alert', async (t) => {
     const calls = t.mock.method(app.get(TelemetryGateway), 'emitTelemetryUpdate');
@@ -290,5 +356,40 @@ test('telemetry, workload detection and reporting', async (t) => {
     assert.equal(report.riskLevel, 'UNKNOWN');
     assert.equal(report.weeklySummary.cpuAvg, 90);
     assert.match(report.executiveSummary, /Son 7 gün/);
+  });
+
+  await t.test('archives old samples before deleting raw data and retains alert evidence', async () => {
+    const now = Math.floor(Date.now() / HOUR) * HOUR;
+    const host = 'retention-fixture';
+    const old = now - 2 * DAY + 10 * MINUTE;
+    const evidence = await measure(host, old, { cpuTemp: 78 });
+    await measure(host, old + 10 * MINUTE, { cpuTemp: 42 });
+    await measure(host, now - 8 * DAY + MINUTE, { cpuTemp: 49 });
+    await measure(host, now - 91 * DAY + MINUTE, { cpuTemp: 68 });
+    const source = app.get(DataSource);
+    const snapshots = source.getRepository(TelemetrySnapshot);
+    const alert = await source.getRepository(AnomalyAlert).save({
+      host, detectedAtMs: old + MINUTE, detectedAtIso: new Date(old + MINUTE).toISOString(),
+      category: 'THERMAL_THROTTLING', severity: 'WARNING', component: 'GPU', title: 'Evidence fixture',
+      description: 'Evidence fixture', confidence: 0.9, metricsJson: '{}',
+    });
+    const service = app.get(TelemetryService);
+    await service.runRetention(now, now);
+    await service.runRetention(now, now);
+    assert.deepEqual((await snapshots.findBy({ host })).map((sample) => sample.id), [evidence.id]);
+    const history = await request(`telemetry/alert-context/${alert.id}`);
+    assert.equal(history.samples.length, 1);
+    assert.equal(history.samples[0].cpuTempC, 78);
+    const minute = await request(`telemetry/summaries?host=${host}&window=1m`);
+    assert.equal(minute.length, 2);
+    const hours = await request(`telemetry/summaries?host=${host}&window=1h`);
+    const days = await request(`telemetry/summaries?host=${host}&window=1d`);
+    assert.equal(hours.length, 2);
+    assert.equal(days.length, 2);
+    assert.equal(days[0].sampleCount, 2);
+    assert.equal(days[0].cpuTempAvg, 60);
+    const week = await service.computeSummary('1w', host, now);
+    assert.equal(week.sampleCount, 2);
+    assert.equal(week.cpuTempMax, 78);
   });
 });

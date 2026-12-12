@@ -16,7 +16,7 @@ export class TelemetrySummary {
 
   @Index()
   @Column({ type: 'varchar', length: 16 })
-  windowType: '1m' | '5m' | '1h' | '1w';
+  windowType: '1m' | '5m' | '1h' | '1d' | '1w';
 
   @Index()
   @Column({ type: 'varchar', length: 64 })
@@ -40,8 +40,17 @@ export class TelemetrySummary {
   @Column({ type: 'float' })
   cpuMax: number;
 
-  @Column({ type: 'float' })
-  cpuP95: number;
+  @Column({ type: 'float', nullable: true })
+  cpuP95: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  cpuTempAvg: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  cpuTempMax: number | null;
+
+  @Column({ type: 'simple-json', nullable: true })
+  sensorCounts: Record<string, number> | null;
 
   @Column({ type: 'float' })
   ramAvg: number;

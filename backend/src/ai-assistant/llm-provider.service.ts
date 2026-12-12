@@ -271,6 +271,8 @@ export class LlmProviderService {
     const metricParts: string[] = [];
     if (latest) {
       metricParts.push(`CPU %${latest.cpuUsagePct}`);
+      metricParts.push(latest.cpuTempC === null
+        ? 'CPU sıcaklığı okunamıyor' : `CPU sıcaklığı ${latest.cpuTempC}°C`);
       metricParts.push(`RAM %${latest.ramUsagePct} (${latest.ramUsedGb}/${latest.ramTotalGb} GB)`);
       if (latest.gpuTempC !== null) {
         metricParts.push(
@@ -349,6 +351,10 @@ export class LlmProviderService {
     const lines: string[] = [];
     const weeklySummary = this.describeWeeklySummary(ctx);
     if (weeklySummary) lines.push(weeklySummary);
+    if (latest) {
+      lines.push(latest.cpuTempC === null
+        ? 'CPU sıcaklığı okunamıyor.' : `CPU sıcaklığı: ${latest.cpuTempC}°C.`);
+    }
 
     lines.push(
       `Sisteminizin (${ctx.hostProfile.gpuName || ctx.host}) güncel Sağlık Skoru **${ctx.healthScore.score}/100 (${ctx.healthScore.status})** — Alt puanlar: CPU ${c.cpu}, GPU ${c.gpu}, RAM ${c.ram}, Disk ${c.disk}, Kararlılık ${c.stability}.`,
@@ -414,6 +420,8 @@ export class LlmProviderService {
     if (!ctx.weeklyRequested) return '';
     const week = ctx.weeklySummary;
     if (!week) return 'Son 7 gün için ölçüm bulunamadı.';
-    return `Son 7 gün (${week.windowStartIso} – ${week.windowEndIso}): ${week.observedMinutes} dakikada ${week.sampleCount} ölçüm alındı. ${week.underLoadSampleCount} örnekte yük vardı. CPU ortalaması %${week.cpuAvg}, en yüksek CPU kullanımı %${week.cpuMax}. ${week.errorCount} donanım olayı, ${week.warningCount} uyarı ve ${week.criticalCount} kritik uyarı kaydedildi.`;
+    const temperature = week.cpuTempMax === null
+      ? 'CPU sıcaklığı verisi yok.' : `En yüksek CPU sıcaklığı ${week.cpuTempMax}°C.`;
+    return `Son 7 gün (${week.windowStartIso} – ${week.windowEndIso}): ${week.observedMinutes} dakikada ${week.sampleCount} ölçüm alındı. ${week.underLoadSampleCount} örnekte yük vardı. CPU ortalaması %${week.cpuAvg}, en yüksek CPU kullanımı %${week.cpuMax}. ${temperature} ${week.errorCount} donanım olayı, ${week.warningCount} uyarı ve ${week.criticalCount} kritik uyarı kaydedildi.`;
   }
 }

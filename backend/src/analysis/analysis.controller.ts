@@ -1,5 +1,6 @@
 import {
   Controller,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -7,10 +8,12 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import type { Request } from 'express';
 import { findLatestSnapshot, isLiveTelemetry } from '../telemetry/current-telemetry';
 import { TelemetrySnapshot } from '../telemetry/entities/telemetry-snapshot.entity';
 import { AnomalyDetectorService } from './anomaly-detector.service';
@@ -58,6 +61,22 @@ export class AnalysisController {
       unacknowledgedOnly: unacknowledgedOnly === 'true',
       limit: Math.min(500, Math.max(1, Number(limit) || 50)),
     });
+  }
+
+  @Get('alerts/groups')
+  async getAlertGroups(@Query('host') host?: string) {
+    const resolved = host ?? (await findLatestSnapshot(this.snapshotRepo))?.host;
+    return resolved ? this.anomalyDetector.getAlertGroups(resolved) : { active: [], history: [] };
+  }
+
+  @Post('alerts/test')
+  async createTestNotification(@Req() request: Request) {
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress ?? '')) {
+      throw new ForbiddenException('Test notifications are restricted to the local machine');
+    }
+    const latest = await findLatestSnapshot(this.snapshotRepo);
+    if (!latest) throw new NotFoundException('No device available for the notification test');
+    return this.anomalyDetector.createTestNotification(latest.host);
   }
 
   @Patch('alerts/:id/ack')

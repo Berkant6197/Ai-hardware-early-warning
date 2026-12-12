@@ -76,14 +76,18 @@ CPU sıcaklığı için LibreHardwareMonitor ve onun PawnIO sürücüsü kullan�
 
 ### Windows otomatik başlangıcı
 
-Bu bilgisayarda `Tez Hardware Telemetry` zamanlanmış görevi kuruludur. Kullanıcı Windows oturumunu açtıktan 20 saniye sonra `scripts/start-background.ps1` yönetici yetkisiyle gizli çalışır. LibreHardwareMonitor, 3001 portundaki backend ve iki saniyelik veri toplayıcı başlatılır. Görev çalışan süreçleri kontrol eder ve kapanan süreçleri 15 saniyelik denetimlerle yeniden başlatır.
+Bu bilgisayarda `Tez Hardware Telemetry` zamanlanmış görevi kuruludur. Kullanıcı Windows oturumunu açtıktan 20 saniye sonra `scripts/start-background.ps1` yönetici yetkisiyle gizli çalışır. LibreHardwareMonitor, 3001 portundaki backend ve iki saniyelik veri toplayıcı başlatılır. Backend ve sensör aracı 15 saniyelik döngülerle denetlenir. Toplayıcı bir döngü içinde kapanırsa görev çıkış kodunu kaydeder ve ilk yeniden başlatmayı gecikmeden dener. Tekrarlayan kapanışlar sonraki döngüde yeniden değerlendirilir.
 
 Veriler `backend/data/live-test/telemetry.sqlite`, başlangıç günlükleri `backend/data/autostart` içinde tutulur. Yerel rapor sağlayıcısı `rag-local` kullanılır. Proje klasörünün yolu değişirse görev yeniden kaydedilmelidir. Otomatik başlatmayı kapatmak için Windows Görev Zamanlayıcı'da bu görevi devre dışı bırakın. Çalışan gözetim görevini de sonlandırın. Önceden başlatılmış uygulama süreçleri ayrıca kapatılabilir.
 
 - `GET /api/telemetry/latest?host=PC` ve `telemetry:update` son ölçümle birlikte yük durumunu verir. Kısa aralıkta ani CPU, GPU veya disk değişimi geçiş olarak işaretlenir. Genel istatistiksel alarm için benzer yükte art arda üç sapma gerekir. Kritik sıcaklık ve yeni donanım olayları geçiş sırasında da değerlendirilir.
 - Geç ulaşan ölçümler geçmişte saklanır. Son ölçüm, veritabanına yazılma sırasından bağımsız olarak ölçüm zamanına göre seçilir. 60 saniyeden eski veri `STALE`, hiç ölçüm yoksa sağlık durumu `NO_DATA` olur. Bu durumlarda güncel sağlık skoru boştur.
-- `GET /api/telemetry/summaries?host=PC&window=1w` kaydedilmiş haftalık özetleri getirir. `POST /api/telemetry/summarize?host=PC&window=1w` son 168 saatin özetini hemen üretir. Zamanlayıcı dakika başında önceki dakikayı, saat başında son 168 saati her cihaz için ayrı özetler. `observedMinutes` ölçüm bulunan dakika aralıklarının sayısıdır. Ham kayıtlar ve eski sürümden kalan özetler diskte saklanır. Kaynağı doğrulanamayan eski özetler API'de gösterilmez ve mevcut ham kayıtlardan yeniden üretilebilir.
+- `GET /api/telemetry/summaries?host=PC&window=1w` kaydedilmiş haftalık özetleri getirir. `POST /api/telemetry/summarize?host=PC&window=1w` haftalık özeti saatlik özetlerden ve kapsanmayan ham ölçümlerden oluşturur. `observedMinutes` ölçüm bulunan dakika aralıklarının sayısıdır.
 - Haftalık geçmişi rapora katmak için `POST /api/assistant/report` isteğinde `{"host":"PC","period":"7d","provider":"rag-local"}` gönderin. Sohbet isteği de `period` alanını kabul eder. Güncel telemetri bulunmadığında haftalık geçmiş, güncel sağlık skorundan ayrı gösterilir.
+
+Donanım İzleyici, görev çalışırken [yerel panelde](http://127.0.0.1:3001/) veya Windows sistem tepsisindeki simgeden açılır. Panel güncel CPU sıcaklığını, geçmiş özetleri, uyarıları ve sağlık asistanını gösterir. Uyarı ve kritik olaylar Windows bildirimlerine iletilir. Backend varsayılan olarak yerel makineye bağlıdır. Farklı bir ağ adresi gerekiyorsa `BIND_HOST` ayarlanabilir.
+
+Arka plan temizliği ilk dakika çalıştığında ve saat başlarında yürütülür. Önce kullanılabilir ham kayıtlardan özetler oluşturulur. Ham ölçümler 24 saat, dakikalık özetler 7 gün, saatlik ve günlük özetler 90 gün saklanır. Uyarı ve kritik olayların kaydı korunur. Her olayın iki dakika öncesi ve sonrası için bulunan ham ölçümler 90 güne kadar korunur. SQLite, boş sayfaları yeniden kullanır ve yeterince alan boşaldığında dosya sıkıştırılır.
 
 ## Testler
 

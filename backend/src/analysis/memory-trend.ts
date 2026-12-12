@@ -6,11 +6,12 @@ function median(values: number[]) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function processes(sample: TelemetrySnapshot): Array<{ pid: number; name: string; memory_percent: number }> {
+export function getRecordedProcesses(sample: TelemetrySnapshot): Array<{ pid: number; name: string; memory_percent: number }> {
   try {
     const raw = JSON.parse(sample.rawPayloadJson);
     return (raw.top_processes ?? []).filter((p: any) =>
-      Number.isFinite(p.pid) && typeof p.name === 'string' && Number.isFinite(p.memory_percent),
+      p && Number.isFinite(p.pid) && typeof p.name === 'string' && Number.isFinite(p.memory_percent) &&
+      p.memory_percent >= 0,
     );
   } catch {
     return [];
@@ -30,9 +31,9 @@ export function sustainedProcessMemoryGrowth(window: TelemetrySnapshot[]) {
   const ram = buckets.map((bucket) => median(bucket.map((sample) => sample.ramUsagePct)));
   if (!ram.slice(1).every((value, index) => value - ram[index] >= 0.5)) return null;
 
-  for (const process of processes(last)) {
+  for (const process of getRecordedProcesses(last)) {
     const memory = buckets.map((bucket) => bucket.flatMap((sample) =>
-      processes(sample).filter((p) => p.pid === process.pid && p.name === process.name)
+      getRecordedProcesses(sample).filter((p) => p.pid === process.pid && p.name === process.name)
         .map((p) => p.memory_percent),
     ));
     // Missing from the top-process list is unknown, rather than zero memory usage.

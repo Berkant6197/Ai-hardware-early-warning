@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CreateTelemetryDto } from './dto/create-telemetry.dto';
 import { SUMMARY_WINDOWS, TelemetryService, WindowType } from './telemetry.service';
@@ -43,6 +43,11 @@ export class TelemetryController {
   getErrors(@Query('limit') limit?: string, @Query('host') host?: string) {
     const maxRows = Math.min(500, Math.max(1, Number(limit) || 50));
     return this.telemetryService.getErrors(maxRows, host);
+  }
+
+  @Get('alert-context/:id')
+  getAlertContext(@Param('id', ParseIntPipe) id: number) {
+    return this.telemetryService.getAlertContext(id);
   }
 
   @Post('summarize')

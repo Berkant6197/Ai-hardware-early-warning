@@ -28,6 +28,7 @@ export interface DiagnosticContext {
   latestSnapshot: {
     timestampIso: string;
     cpuUsagePct: number;
+    cpuTempC: number | null;
     ramUsagePct: number;
     ramUsedGb: number;
     ramTotalGb: number;
@@ -59,6 +60,7 @@ export interface DiagnosticContext {
     underLoadSampleCount: number | null;
     cpuAvg: number;
     cpuMax: number;
+    cpuTempMax: number | null;
     gpuTempMax: number | null;
     errorCount: number;
     warningCount: number;
@@ -70,6 +72,8 @@ export interface DiagnosticContext {
     sampleCount: number;
     cpuAvg: number;
     cpuMax: number;
+    cpuTempAvg: number | null;
+    cpuTempMax: number | null;
     ramAvg: number;
     gpuTempAvg: number | null;
     gpuTempMax: number | null;

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, MoreThanOrEqual, Not, Repository } from 'typeorm';
+import { Between, LessThan, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { CreateTelemetryDto } from '../telemetry/dto/create-telemetry.dto';
 import { HardwareErrorEvent } from '../telemetry/entities/hardware-error-event.entity';
 import { findHardwareEventsInWindow } from '../telemetry/hardware-events';
@@ -434,7 +434,10 @@ export class AnomalyDetectorService {
     const where: Record<string, unknown> = {};
     if (options.host) where.host = options.host;
     if (options.severity) where.severity = options.severity.toUpperCase();
-    else if (options.warningsOnly) where.severity = Not('INFO');
+    if (options.warningsOnly) {
+      if (!options.severity) where.severity = Not('INFO');
+      where.category = Not('TEST_NOTIFICATION');
+    }
     if (options.unacknowledgedOnly) where.acknowledged = 0;
     if (options.sinceMs !== undefined) where.detectedAtMs = MoreThanOrEqual(options.sinceMs);
 
@@ -444,11 +447,45 @@ export class AnomalyDetectorService {
       take: options.limit ?? 50,
     });
 
-    return rows.map((row) => ({
+    return rows.map((row) => this.formatAlert(row));
+  }
+
+  async getAlertGroups(host: string) {
+    const cutoffMs = Date.now() - 15 * 60_000;
+    const base = { host, severity: Not<AnomalySeverity>('INFO') };
+    const order = { detectedAtMs: 'DESC', id: 'DESC' } as const;
+    const [active, history] = await Promise.all([
+      this.alertRepo.find({
+        where: { ...base, acknowledged: 0, detectedAtMs: MoreThanOrEqual(cutoffMs) },
+        order, take: 50,
+      }),
+      this.alertRepo.find({
+        where: [{ ...base, detectedAtMs: LessThan(cutoffMs) }, { ...base, acknowledged: Not(0) }],
+        order, take: 20,
+      }),
+    ]);
+    return { active: active.map((row) => this.formatAlert(row)),
+      history: history.map((row) => this.formatAlert(row)) };
+  }
+
+  async createTestNotification(host: string) {
+    const now = Date.now();
+    const alert = await this.alertRepo.save(this.alertRepo.create({
+      host, detectedAtMs: now, detectedAtIso: new Date(now).toISOString(),
+      category: 'TEST_NOTIFICATION', severity: 'WARNING', component: 'SYSTEM',
+      title: 'Test bildirimi',
+      description: 'Donanım İzleyici bildirim denemesi.',
+      confidence: 0, metricsJson: '{}', acknowledged: 0,
+    }));
+    return this.formatAlert(alert);
+  }
+
+  private formatAlert(row: AnomalyAlert) {
+    return {
       ...row,
       detectedAtMs: Number(row.detectedAtMs),
       metrics: row.metricsJson ? JSON.parse(row.metricsJson) : {},
-    }));
+    };
   }
 
   async acknowledgeAlert(id: number) {

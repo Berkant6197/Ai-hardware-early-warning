@@ -48,6 +48,7 @@ export class HealthScoreService {
         host: resolvedHost,
         acknowledged: 0,
         severity: Not('INFO'),
+        category: Not('TEST_NOTIFICATION'),
         detectedAtMs: MoreThanOrEqual(cutoffMs),
       },
       order: { id: 'DESC' },

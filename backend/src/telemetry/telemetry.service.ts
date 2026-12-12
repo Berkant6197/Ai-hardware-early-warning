@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
+import { Between, IsNull, LessThan, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { AnomalyDetectorService } from '../analysis/anomaly-detector.service';
 import { AnomalyAlert } from '../analysis/entities/anomaly-alert.entity';
 import { linearSlopePerMin, round2 } from '../analysis/math.util';
+import { getRecordedProcesses } from '../analysis/memory-trend';
 import { describeWorkload, isUnderLoad } from '../analysis/workload';
 import { CreateTelemetryDto } from './dto/create-telemetry.dto';
 import { HardwareErrorEvent } from './entities/hardware-error-event.entity';
@@ -14,14 +15,18 @@ import { findHardwareEventsInWindow } from './hardware-events';
 import { TelemetryGateway } from './telemetry.gateway';
 import { findLatestSnapshot, isLiveTelemetry } from './current-telemetry';
 
-export const SUMMARY_WINDOWS = ['1m', '5m', '1h', '1w'] as const;
+export const SUMMARY_WINDOWS = ['1m', '5m', '1h', '1d', '1w'] as const;
 export type WindowType = typeof SUMMARY_WINDOWS[number];
 
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const ALERT_CONTEXT_MS = 120_000;
 const WINDOW_DURATION_MS: Record<WindowType, number> = {
   '1m': 60_000,
   '5m': 300_000,
-  '1h': 3_600_000,
-  '1w': 7 * 24 * 3_600_000,
+  '1h': HOUR,
+  '1d': DAY,
+  '1w': 7 * DAY,
 };
 
 function avg(values: number[]): number {
@@ -45,6 +50,8 @@ function percentile95(values: number[]): number {
 export class TelemetryService {
   private readonly logger = new Logger(TelemetryService.name);
   private readonly deviceIngests = new Map<string, Promise<void>>();
+  private maintenanceHour = -1;
+  private maintenanceRunning = false;
 
   constructor(
     @InjectRepository(TelemetrySnapshot)
@@ -204,19 +211,122 @@ export class TelemetryService {
     });
   }
 
+  async getAlertContext(id: number) {
+    const alert = await this.alertRepo.findOneBy({ id });
+    if (!alert) throw new NotFoundException('Alert not found');
+    const time = Number(alert.detectedAtMs);
+    const samples = await this.snapshotRepo.find({
+      where: { host: alert.host, timestampMs: Between(time - ALERT_CONTEXT_MS, time + ALERT_CONTEXT_MS) },
+      order: { timestampMs: 'ASC', id: 'ASC' }, take: 1500,
+    });
+    const eventSample = alert.component === 'RAM'
+      ? await this.snapshotRepo.findOne({
+        where: { host: alert.host, timestampMs: time }, order: { id: 'DESC' },
+      })
+      : null;
+    const memory = eventSample ? {
+      timestampIso: eventSample.timestampIso,
+      usagePct: eventSample.ramUsagePct,
+      usedGb: eventSample.ramUsedGb,
+      totalGb: eventSample.ramTotalGb,
+      processes: getRecordedProcesses(eventSample).sort((a, b) => b.memory_percent - a.memory_percent)
+        .slice(0, 5).map((process) => ({
+          name: process.name, pid: process.pid, memoryPct: process.memory_percent,
+          estimatedGb: eventSample.ramTotalGb > 0
+            ? round2(eventSample.ramTotalGb * process.memory_percent / 100) : null,
+        })),
+    } : null;
+    return { alertId: id, fromIso: new Date(time - ALERT_CONTEXT_MS).toISOString(),
+      toIso: new Date(time + ALERT_CONTEXT_MS).toISOString(),
+      samples: samples.map((row) => this.formatSnapshot(row)), memory };
+  }
+
   async computeSummary(windowType: WindowType = '1m', host?: string, endMs = Date.now() + 1) {
     const resolvedHost = host ?? (await findLatestSnapshot(this.snapshotRepo))?.host;
+    if (resolvedHost && (windowType === '1w' || windowType === '1d')) {
+      return this.rollUpHours(windowType, resolvedHost, endMs);
+    }
+    const summary = await this.computeRawSummary(windowType, resolvedHost, endMs);
+    return summary instanceof TelemetrySummary ? this.saveSummary(summary) : summary;
+  }
+
+  private async saveSummary(summary: TelemetrySummary) {
+    const deviceWindowKey = JSON.stringify([summary.host, summary.windowType, summary.windowEndIso]);
+    await this.summaryRepo.upsert({ ...summary, deviceWindowKey }, ['deviceWindowKey']);
+    return this.summaryRepo.findOneByOrFail({ deviceWindowKey });
+  }
+
+  private async rollUpHours(windowType: '1d' | '1w', host: string, endMs: number) {
+    const startMs = endMs - WINDOW_DURATION_MS[windowType];
+    const hours = (await this.summaryRepo.find({
+      where: { host, windowType: '1h', deviceWindowKey: Not(IsNull()),
+        windowEndIso: Between(new Date(startMs).toISOString(), new Date(endMs).toISOString()) },
+    })).filter((hour) => {
+      const start = Date.parse(hour.windowStartIso);
+      return start >= startMs && start % HOUR === 0;
+    });
+    const raw = await this.computeRawSummary(windowType, host, endMs,
+      new Set(hours.map((hour) => Date.parse(hour.windowStartIso))));
+    if (!hours.length) return raw instanceof TelemetrySummary ? this.saveSummary(raw) : raw;
+
+    const rawSummary = raw instanceof TelemetrySummary ? raw : null;
+    const parts = rawSummary ? [...hours, rawSummary] : hours;
+    const sum = (value: (part: TelemetrySummary) => number) =>
+      parts.reduce((total, part) => total + value(part), 0);
+    const count = sum((part) => part.sampleCount);
+    const weighted = (value: (part: TelemetrySummary) => number) =>
+      round2(sum((part) => value(part) * part.sampleCount) / count);
+    const sensorKeys = ['cpuTempAvg', 'gpuLoadAvg', 'gpuTempAvg', 'gpuVramAvg', 'gpuPowerAvg'] as const;
+    const sensorCount = (part: TelemetrySummary, key: typeof sensorKeys[number]) =>
+      part.sensorCounts?.[key] ?? (part[key] === null ? 0 : part.sampleCount);
+    const sensorCounts = Object.fromEntries(sensorKeys.map((key) =>
+      [key, sum((part) => sensorCount(part, key))]));
+    const sensorAverages = Object.fromEntries(sensorKeys.map((key) => [key, sensorCounts[key]
+      ? round2(sum((part) => (part[key] ?? 0) * sensorCount(part, key)) / sensorCounts[key]) : null]));
+    const peak = (value: (part: TelemetrySummary) => number | null) => {
+      const values = parts.map(value).filter((entry): entry is number => entry !== null);
+      return values.length ? Math.max(...values) : null;
+    };
+    // Query against the whole range so retained event samples cannot double-count incidents.
+    const timeRange = Between(startMs, endMs - 1);
+    const errorCount = (await findHardwareEventsInWindow(this.errorRepo, host, startMs, endMs)).length;
+    const warningCount = await this.alertRepo.count({ where: { host, detectedAtMs: timeRange, severity: 'WARNING', category: Not('TEST_NOTIFICATION') } });
+    const criticalCount = await this.alertRepo.count({ where: { host, detectedAtMs: timeRange, severity: 'CRITICAL' } });
+    const cpuAvg = weighted((p) => p.cpuAvg);
+    const ramAvg = weighted((p) => p.ramAvg);
+    const gpuTempMax = peak((p) => p.gpuTempMax);
+    const gpuVramMax = peak((p) => p.gpuVramMax);
+    return this.saveSummary(this.summaryRepo.create({
+      host, windowType, windowStartIso: new Date(startMs).toISOString(),
+      windowEndIso: new Date(endMs).toISOString(), sampleCount: count,
+      observedMinutes: sum((p) => p.observedMinutes ?? 0),
+      underLoadSampleCount: sum((p) => p.underLoadSampleCount ?? 0),
+      cpuAvg, cpuMax: peak((p) => p.cpuMax) ?? 0, cpuP95: null, ramAvg,
+      ramMax: peak((p) => p.ramMax) ?? 0,
+      cpuTempMax: peak((p) => p.cpuTempMax), gpuTempMax, gpuVramMax,
+      gpuLoadMax: peak((p) => p.gpuLoadMax), gpuTempSlopePerMin: null,
+      sensorCounts, ...sensorAverages,
+      diskReadAvg: weighted((p) => p.diskReadAvg), diskWriteAvg: weighted((p) => p.diskWriteAvg),
+      errorCount, warningCount, criticalCount,
+      healthScore: this.calculateHealthScore({ cpuAvg, ramAvg, gpuTempMax, gpuVramMax,
+        errorCount, warningCount, criticalCount }),
+    }));
+  }
+
+  private async computeRawSummary(windowType: WindowType, resolvedHost: string | undefined,
+                                  endMs: number, excludedHours = new Set<number>()) {
     const windowStartMs = endMs - WINDOW_DURATION_MS[windowType];
     const timeRange = Between(windowStartMs, endMs - 1);
 
-    const snapshots = resolvedHost ? await this.snapshotRepo.find({
+    const rows = resolvedHost ? await this.snapshotRepo.find({
       select: {
-        timestampMs: true, cpuUsagePct: true, ramUsagePct: true, gpuLoadPct: true,
+        timestampMs: true, cpuUsagePct: true, cpuTempC: true, ramUsagePct: true, gpuLoadPct: true,
         gpuTempC: true, gpuVramPct: true, gpuPowerW: true, diskReadMbS: true, diskWriteMbS: true,
       },
       where: { host: resolvedHost, timestampMs: timeRange },
       order: { timestampMs: 'ASC' },
     }) : [];
+    const snapshots = rows.filter((row) => !excludedHours.has(Math.floor(Number(row.timestampMs) / HOUR) * HOUR));
 
     if (!resolvedHost || snapshots.length === 0) {
       return {
@@ -227,6 +337,7 @@ export class TelemetryService {
     }
 
     const cpuValues = snapshots.map((s) => s.cpuUsagePct);
+    const cpuTemps = snapshots.map((s) => s.cpuTempC).filter((v): v is number => v !== null);
     const ramValues = snapshots.map((s) => s.ramUsagePct);
     const gpuLoads = snapshots.map((s) => s.gpuLoadPct).filter((v): v is number => v !== null);
     const gpuTemps = snapshots.map((s) => s.gpuTempC).filter((v): v is number => v !== null);
@@ -238,7 +349,7 @@ export class TelemetryService {
 
     const errorCount = (await findHardwareEventsInWindow(this.errorRepo, resolvedHost, windowStartMs, endMs)).length;
     const warningCount = await this.alertRepo.count({
-      where: { host: resolvedHost, detectedAtMs: timeRange, severity: 'WARNING' },
+      where: { host: resolvedHost, detectedAtMs: timeRange, severity: 'WARNING', category: Not('TEST_NOTIFICATION') },
     });
     const criticalCount = await this.alertRepo.count({
       where: { host: resolvedHost, detectedAtMs: timeRange, severity: 'CRITICAL' },
@@ -259,14 +370,11 @@ export class TelemetryService {
       criticalCount,
     });
 
-    const windowEndIso = new Date(endMs).toISOString();
-    const deviceWindowKey = JSON.stringify([resolvedHost, windowType, windowEndIso]);
-    await this.summaryRepo.upsert({
-      deviceWindowKey,
+    return this.summaryRepo.create({
       host: resolvedHost,
       windowType,
       windowStartIso: new Date(windowStartMs).toISOString(),
-      windowEndIso,
+      windowEndIso: new Date(endMs).toISOString(),
       sampleCount: snapshots.length,
       observedMinutes: new Set(snapshots.map(
         (sample) => Math.floor((Number(sample.timestampMs) - windowStartMs) / 60_000),
@@ -275,6 +383,10 @@ export class TelemetryService {
       cpuAvg: cpuAvgVal,
       cpuMax: maxVal(cpuValues),
       cpuP95: percentile95(cpuValues),
+      cpuTempAvg: cpuTemps.length ? avg(cpuTemps) : null,
+      cpuTempMax: cpuTemps.length ? maxVal(cpuTemps) : null,
+      sensorCounts: { cpuTempAvg: cpuTemps.length, gpuLoadAvg: gpuLoads.length,
+        gpuTempAvg: gpuTemps.length, gpuVramAvg: gpuVrams.length, gpuPowerAvg: gpuPowers.length },
       ramAvg: ramAvgVal,
       ramMax: maxVal(ramValues),
       gpuLoadAvg: gpuLoads.length ? avg(gpuLoads) : null,
@@ -291,13 +403,12 @@ export class TelemetryService {
       warningCount,
       criticalCount,
       healthScore,
-    }, ['deviceWindowKey']);
-
-    return this.summaryRepo.findOneByOrFail({ deviceWindowKey });
+    });
   }
 
   async getSummaries(windowType: WindowType = '1m', limit = 60, host?: string) {
-    const resolvedHost = host ?? (await findLatestSnapshot(this.snapshotRepo))?.host;
+    const resolvedHost = host ?? (await findLatestSnapshot(this.snapshotRepo))?.host ??
+      (await this.summaryRepo.findOne({ where: { windowType }, order: { windowEndIso: 'DESC' } }))?.host;
     if (!resolvedHost) return [];
     return this.summaryRepo.find({
       where: { host: resolvedHost, windowType, deviceWindowKey: Not(IsNull()) },
@@ -324,12 +435,80 @@ export class TelemetryService {
     try {
       const minute = Math.floor(Date.now() / 60_000) * 60_000;
       await this.summarizeDevices('1m', minute);
-      if (minute % WINDOW_DURATION_MS['1h'] === 0) {
-        await this.summarizeDevices('1w', minute);
-      }
+      const hour = Math.floor(minute / HOUR) * HOUR;
+      if (hour !== this.maintenanceHour) await this.runRetention(hour, minute);
     } catch (err) {
       this.logger.warn(`Scheduled 1m summarization skipped: ${String(err)}`);
     }
+  }
+
+  async runRetention(closedHour: number, closedMinute: number) {
+    if (this.maintenanceRunning) return;
+    this.maintenanceRunning = true;
+    try {
+      const weekCutoff = closedMinute - 7 * DAY;
+      const historyCutoff = closedMinute - 90 * DAY;
+      const rows = await this.snapshotRepo.find({
+        select: { host: true, timestampMs: true },
+        where: { timestampMs: Between(historyCutoff, closedMinute - 1) },
+      });
+      const stored = new Set((await this.summaryRepo.find({
+        select: { deviceWindowKey: true }, where: { deviceWindowKey: Not(IsNull()) },
+      })).map((summary) => summary.deviceWindowKey));
+      const hosts = new Set(rows.map((row) => row.host));
+      const windows = new Map<string, [WindowType, string, number]>();
+      const addWindow = (type: WindowType, host: string, end: number) => {
+        const key = JSON.stringify([host, type, new Date(end).toISOString()]);
+        if (!stored.has(key)) windows.set(key, [type, host, end]);
+      };
+      for (const { host, timestampMs } of rows) {
+        const time = Number(timestampMs);
+        if (time >= weekCutoff) addWindow('1m', host, (Math.floor(time / 60_000) + 1) * 60_000);
+        if (time < closedHour) addWindow('1h', host, (Math.floor(time / HOUR) + 1) * HOUR);
+      }
+      for (const [type, host, end] of windows.values()) await this.computeSummary(type, host, end);
+      const hours = await this.summaryRepo.find({
+        select: { host: true, windowStartIso: true },
+        where: { windowType: '1h', deviceWindowKey: Not(IsNull()) },
+      });
+      windows.clear();
+      for (const hour of hours) {
+        const start = Date.parse(hour.windowStartIso);
+        if (start % HOUR !== 0 || start < historyCutoff - DAY) continue;
+        const dayEnd = (Math.floor(start / DAY) + 1) * DAY;
+        if (dayEnd <= closedHour && dayEnd >= historyCutoff) addWindow('1d', hour.host, dayEnd);
+        if (start >= weekCutoff) hosts.add(hour.host);
+      }
+      for (const [type, host, end] of windows.values()) await this.computeSummary(type, host, end);
+      for (const host of hosts) await this.computeSummary('1w', host, closedHour);
+
+      await this.pruneRaw(closedMinute);
+      for (const [type, cutoff] of [['1m', weekCutoff], ['5m', weekCutoff], ['1h', historyCutoff],
+        ['1d', historyCutoff], ['1w', historyCutoff]] as const) {
+        await this.summaryRepo.delete({ windowType: type, windowEndIso: LessThan(new Date(cutoff).toISOString()) });
+      }
+      if (this.snapshotRepo.manager.connection.options.type === 'sqljs') {
+        const [{ page_count }] = await this.snapshotRepo.query('PRAGMA page_count');
+        const [{ freelist_count }] = await this.snapshotRepo.query('PRAGMA freelist_count');
+        if (freelist_count >= 256 && freelist_count >= page_count / 4) await this.snapshotRepo.query('VACUUM');
+      }
+      this.maintenanceHour = closedHour;
+    } finally {
+      this.maintenanceRunning = false;
+    }
+  }
+
+  private async pruneRaw(closedMinute: number) {
+    await this.snapshotRepo.createQueryBuilder().delete()
+      .where('"timestampMs" < :cutoff', { cutoff: closedMinute - DAY })
+      .andWhere(`("timestampMs" < :evidenceCutoff OR NOT EXISTS (SELECT 1 FROM "anomaly_alerts" alert
+        WHERE alert."host" = "telemetry_snapshots"."host"
+        AND alert."severity" IN ('WARNING', 'CRITICAL')
+        AND alert."category" <> 'TEST_NOTIFICATION'
+        AND alert."detectedAtMs" BETWEEN "telemetry_snapshots"."timestampMs" - :context
+          AND "telemetry_snapshots"."timestampMs" + :context))`,
+        { context: ALERT_CONTEXT_MS, evidenceCutoff: closedMinute - 90 * DAY })
+      .execute();
   }
 
   private async summarizeDevices(windowType: WindowType, endMs: number) {
