@@ -10,7 +10,7 @@ $backendDir = Join-Path $projectDir 'backend'
 $collectorFile = Join-Path $projectDir 'collector\main.py'
 $backendFile = Join-Path $backendDir 'dist\main.js'
 $api = 'http://127.0.0.1:3001/api'
-$dashboard = 'http://127.0.0.1:3001/'
+$dashboardLauncher = Join-Path $PSScriptRoot 'open-dashboard.ps1'
 $mutex = New-Object System.Threading.Mutex($false, 'Local\TezHardwareTelemetryStartup')
 if (-not $mutex.WaitOne(0)) { $mutex.Dispose(); exit 0 }
 
@@ -55,7 +55,6 @@ try {
     $env:PORT = '3001'
     $env:DB_TYPE = 'sqlite'
     $env:SQLITE_PATH = 'data/live-test/telemetry.sqlite'
-    $env:LLM_PROVIDER = 'rag-local'
     $backendProcess = $null
     $collectorProcess = $null
     $trayIcon = $null
@@ -70,10 +69,10 @@ try {
             $trayIcon.Text = 'Donanim Izleyici'
             $menu = New-Object Windows.Forms.ContextMenuStrip
             $openItem = $menu.Items.Add('Donanim izleyiciyi ac')
-            $openItem.add_Click({ Start-Process $dashboard })
+            $openItem.add_Click({ & $dashboardLauncher })
             $trayIcon.ContextMenuStrip = $menu
-            $trayIcon.add_DoubleClick({ Start-Process $dashboard })
-            $trayIcon.add_BalloonTipClicked({ Start-Process $dashboard })
+            $trayIcon.add_DoubleClick({ & $dashboardLauncher })
+            $trayIcon.add_BalloonTipClicked({ & $dashboardLauncher })
             $trayIcon.add_BalloonTipShown({
                 Write-StartupLog "Windows reported the notification shown for alert $script:notificationAlertId"
             })

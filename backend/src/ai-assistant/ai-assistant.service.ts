@@ -38,7 +38,6 @@ export class AiAssistantService {
   async buildDiagnosticContext(
     host?: string,
     minutes = 15,
-    userQuestion?: string,
     includeWeekly = false,
   ): Promise<DiagnosticContext> {
     const latest = await findLatestSnapshot(this.snapshotRepo, host);
@@ -80,9 +79,7 @@ export class AiAssistantService {
 
     const ragMatches = this.ragService.retrieveContext({
       alertCategories: alerts.map((a) => a.category),
-      eventIds: recentErrors.map((e) => e.eventId),
-      sources: recentErrors.map((e) => e.source),
-      userQuestion,
+      events: recentErrors,
       topK: 4,
     });
 
@@ -172,7 +169,6 @@ export class AiAssistantService {
     const ctx = await this.buildDiagnosticContext(
       dto.host,
       dto.minutes ?? 15,
-      undefined,
       dto.period === '7d',
     );
     const { systemPrompt, userPrompt } = buildReportPrompt(ctx);
@@ -229,7 +225,8 @@ export class AiAssistantService {
 
   async askAssistant(dto: ChatQuestionDto) {
     const startMs = Date.now();
-    const ctx = await this.buildDiagnosticContext(dto.host, 15, dto.question, dto.period === '7d');
+    const weeklyQuestion = /\b(?:hafta\w*|(?:7|yedi)\s+g[uü]n\w*)/iu.test(dto.question);
+    const ctx = await this.buildDiagnosticContext(dto.host, 15, dto.period === '7d' || weeklyQuestion);
     const { systemPrompt, userPrompt } = buildChatPrompt(dto.question, ctx);
     const promptTokensEst = estimateTokens(systemPrompt + '\n' + userPrompt);
 
@@ -251,7 +248,7 @@ export class AiAssistantService {
       status: ctx.healthScore.status,
       weeklySummary: ctx.weeklySummary,
       citedKnowledgeIds: ctx.ragMatches.map((m) => m.entry.id),
-      promptTokensEst,
+      promptTokensEst: llmResult.promptTokensEst ?? promptTokensEst,
       latencyMs: Date.now() - startMs,
       timestampIso: new Date().toISOString(),
     };

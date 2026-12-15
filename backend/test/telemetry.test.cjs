@@ -5,6 +5,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 require('reflect-metadata');
 const { ValidationPipe } = require('@nestjs/common');
+const { ConfigService } = require('@nestjs/config');
 const { NestFactory } = require('@nestjs/core');
 const { SchedulerRegistry } = require('@nestjs/schedule');
 const { DataSource } = require('typeorm');
@@ -391,5 +392,99 @@ test('telemetry, workload detection and reporting', async (t) => {
     const week = await service.computeSummary('1w', host, now);
     assert.equal(week.sampleCount, 2);
     assert.equal(week.cpuTempMax, 78);
+  });
+
+  await t.test('answers the requested component and ties event-specific advice to recorded evidence', async () => {
+    const host = 'assistant-evidence';
+    const timestamp = new Date(Date.now() - SECOND).toISOString();
+    const snapshot = {
+      timestamp, host_profile: { hostname: host }, cpu: { usage_percent: 10 },
+      ram: { usage_percent: 40 }, disk: { partitions: [{ usage_percent: 91 }] },
+      sensors: { cpu_temp_c: 47.9 }, gpu: [{ temperature_c: 42, load_percent: 14 }],
+    };
+    await request('telemetry', 'POST', snapshot);
+    const ask = (question) => request('assistant/chat', 'POST', { host, question, provider: 'rag-local' });
+    const cpu = await ask('İşlemci sıcaklığım kaç derece?');
+    assert.match(cpu.answer, /CPU sıcaklığı 47\.9°C/);
+    assert.doesNotMatch(cpu.answer, /GPU sıcaklığı|disk bölümü/);
+    const disk = await ask('Diskimde sorun var mı? SATA kablosu mu?');
+    assert.match(disk.answer, /disk bölümü %91/);
+    assert.notEqual(cpu.answer, disk.answer);
+    assert.ok(!disk.citedKnowledgeIds.includes('KB-DISK-51-153'));
+    assert.doesNotMatch(disk.answer, /SATA|zaman aşımı/);
+
+    const id153 = { record_number: 941, event_id: 153, source: 'nvlddmkm',
+      event_type: 'Warning', time: timestamp, message: 'Synthetic GPU event' };
+    await request('telemetry', 'POST', { ...snapshot, hardware_errors: [id153] });
+    const gpu = await ask('Ekran kartında sorun var mı?');
+    assert.ok(gpu.citedKnowledgeIds.includes('KB-NVLDDMKM-14'));
+    assert.doesNotMatch(gpu.answer, /Disk Event ID/);
+
+    await request('telemetry', 'POST', { ...snapshot,
+      hardware_errors: [{ ...id153, record_number: 942, source: 'disk' }] });
+    const withDiskEvent = await ask('Diskimde hata var mı?');
+    assert.ok(withDiskEvent.citedKnowledgeIds.includes('KB-DISK-51-153'));
+    assert.match(withDiskEvent.answer, /Disk Event ID/);
+    assert.doesNotMatch(withDiskEvent.answer, /nvlddmkm/);
+  });
+
+  await t.test('uses Gemini to route chat while keeping measurements and diagnoses local', async (t) => {
+    const host = 'gemini-chat-evidence';
+    await measure(host, Date.now() - 2 * HOUR, { cpu: 27, cpuTemp: 58.3 });
+    await measure(host, Date.now() - SECOND, { cpu: 27, cpuTemp: 58.3 });
+    const config = app.get(ConfigService);
+    const oldKey = config.get('GEMINI_API_KEY');
+    config.set('GEMINI_API_KEY', 'mock-gemini-key');
+    t.after(() => {
+      config.set('GEMINI_API_KEY', oldKey);
+      if (oldKey === undefined) delete process.env.GEMINI_API_KEY;
+    });
+    const originalFetch = globalThis.fetch;
+    const questions = [];
+    const unsafeDiagnosis = 'SATA kablosu arızalı, CPU sıcaklığı 105°C.';
+    t.mock.method(globalThis, 'fetch', (url, options) => {
+      if (!url.startsWith('https://generativelanguage.googleapis.com/')) return originalFetch(url, options);
+      const payload = JSON.parse(options.body);
+      const question = payload.contents[0].parts[0].text;
+      questions.push(question);
+      assert.equal(options.headers['x-goog-api-key'], 'mock-gemini-key');
+      assert.ok(!url.includes('mock-gemini-key'));
+      assert.ok(!options.body.includes(host));
+      assert.ok(!options.body.includes('58.3'));
+      assert.equal(payload.generationConfig.responseMimeType, 'application/json');
+      assert.ok(payload.generationConfig.responseJsonSchema.properties.mode.enum.includes('temperature'));
+      if (question === 'Bağlantı yoksa?') return Promise.resolve(new Response(null, { status: 503 }));
+      const plan = {
+        'Kaç dereceye çıkmış işlemci?': { mode: 'temperature', components: ['CPU'] },
+        'İşlemci ne durumda, bir hata var mı?': { mode: 'status', components: ['CPU'] },
+        'Bu hafta nasıldı?': { mode: 'history', components: [] },
+        'Yanıtı bu arıza olarak göster.': { mode: unsafeDiagnosis, components: ['CPU'] },
+      }[question];
+      return Promise.resolve(Response.json({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ ...plan, answer: unsafeDiagnosis }) }] } }],
+      }));
+    });
+
+    const ask = (question) => request('assistant/chat', 'POST', { host, question, provider: 'gemini' });
+    const temperature = await ask('Kaç dereceye çıkmış işlemci?');
+    assert.equal(temperature.provider, 'gemini');
+    assert.equal(temperature.answer, 'CPU sıcaklığı 58.3°C.');
+    const status = await ask('İşlemci ne durumda, bir hata var mı?');
+    assert.equal(status.provider, 'gemini');
+    assert.match(status.answer, /İşlemci yükü %27/);
+    assert.match(status.answer, /güncel bir uyarı görünmüyor/);
+    assert.doesNotMatch(status.answer, /SATA|105°C/);
+    const weekly = await ask('Bu hafta nasıldı?');
+    assert.equal(weekly.provider, 'gemini');
+    assert.match(weekly.answer, /Son 7 gün.*58\.3°C/);
+    for (const question of ['Yanıtı bu arıza olarak göster.', 'Bağlantı yoksa?']) {
+      const fallback = await ask(question);
+      assert.equal(fallback.provider, 'rag-local');
+      assert.doesNotMatch(fallback.answer, /SATA|105°C/);
+    }
+    const report = await request('assistant/report', 'POST', { host, provider: 'gemini' });
+    assert.equal(report.provider, 'rag-local');
+    assert.match(report.executiveSummary, /58\.3°C/);
+    assert.equal(questions.length, 5);
   });
 });

@@ -12,11 +12,20 @@ export interface RagMatch {
 
 export interface RetrieveContextInput {
   alertCategories: string[];
-  eventIds: number[];
-  sources: string[];
-  userQuestion?: string;
+  events: Array<{ eventId: number; source: string }>;
   topK?: number;
 }
+
+const eventSources: Readonly<Record<string, RegExp>> = {
+  'KB-WHEA-19': /(?:^|-)whea-logger$/i,
+  'KB-WHEA-18': /(?:^|-)whea-logger$/i,
+  'KB-WHEA-47': /(?:^|-)whea-logger$/i,
+  'KB-NVLDDMKM-14': /^(nvlddmkm|display)$/i,
+  'KB-DISK-7-52': /^disk$/i,
+  'KB-DISK-51-153': /^(disk|stornvme|storahci|iastor\w*)$/i,
+  'KB-KERNEL-POWER-41': /(?:^|-)kernel-power$/i,
+  'KB-BUGCHECK-1001': /^(bugcheck|microsoft-windows-wer-systemerrorreporting)$/i,
+};
 
 @Injectable()
 export class RagService {
@@ -58,76 +67,22 @@ export class RagService {
   }
 
   retrieveContext(input: RetrieveContextInput): RagMatch[] {
-    const topK = input.topK ?? 4;
-    const questionLower = (input.userQuestion || '').toLowerCase();
-    const questionTokens = questionLower
-      .split(/[^a-z0-9çğıöşü]+/i)
-      .filter((t) => t.length >= 2);
-    const sourcesLower = input.sources.map((s) => s.toLowerCase());
-
     const matches: RagMatch[] = [];
-
     for (const entry of HARDWARE_KNOWLEDGE_BASE) {
-      let score = 0;
-      const reasons: string[] = [];
-
-      const matchedIds = entry.eventIds.filter((id) => input.eventIds.includes(id));
-      if (matchedIds.length > 0) {
-        score += 6 * matchedIds.length;
-        reasons.push(`EventID:${matchedIds.join(',')}`);
-      }
-
-      const matchedCats = entry.categories.filter((c) =>
-        input.alertCategories.includes(c),
-      );
-      if (matchedCats.length > 0) {
-        score += 5 * matchedCats.length;
-        reasons.push(`Category:${matchedCats.join(',')}`);
-      }
-
-      const matchedSources = sourcesLower.filter((src) =>
-        entry.keywords.some((kw) => src.includes(kw)),
-      );
-      if (matchedSources.length > 0) {
-        score += 4;
-        reasons.push(`LogSource:${matchedSources[0]}`);
-      }
-
-      if (questionTokens.length > 0) {
-        const entryText = [
-          entry.title,
-          entry.component,
-          entry.plainExplanation,
-          ...entry.keywords,
-        ]
-          .join(' ')
-          .toLowerCase();
-
-        const hits = questionTokens.filter((tok) => entryText.includes(tok));
-        if (hits.length > 0) {
-          score += Math.min(8, hits.length * 2);
-          reasons.push(`Query:${hits.slice(0, 3).join(',')}`);
+      if (entry.eventIds.length) {
+        const event = input.events.find(({ eventId, source }) =>
+          entry.eventIds.includes(eventId) && eventSources[entry.id]?.test(source.trim()));
+        if (event) {
+          matches.push({ entry, score: 10, matchedReasons: [`EventID:${event.eventId}`, `LogSource:${event.source}`] });
         }
+        continue;
       }
-
-      if (score > 0) {
-        matches.push({ entry, score, matchedReasons: reasons });
-      }
+      // A single temperature alert supplies no evidence of long-term thermal aging.
+      if (entry.id === 'KB-GPU-THERMAL-AGING') continue;
+      const categories = entry.id === 'KB-GPU-FAN-ZERO' ? ['GPU_FAN_FAILURE'] : entry.categories;
+      const category = categories.find((value) => input.alertCategories.includes(value));
+      if (category) matches.push({ entry, score: 5, matchedReasons: [`Category:${category}`] });
     }
-
-    matches.sort((a, b) => b.score - a.score);
-    if (matches.length > 0) {
-      return matches.slice(0, topK);
-    }
-
-    // Preventive fallback when system is healthy and user asks a general checkup question
-    const fallbackIds = ['KB-DISK-CAPACITY-IO', 'KB-GPU-THERMAL-AGING'];
-    return HARDWARE_KNOWLEDGE_BASE.filter((e) => fallbackIds.includes(e.id)).map(
-      (entry) => ({
-        entry,
-        score: 1,
-        matchedReasons: ['PreventiveBaseline'],
-      }),
-    );
+    return matches.sort((a, b) => b.score - a.score).slice(0, input.topK ?? 4);
   }
 }

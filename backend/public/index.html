@@ -3,60 +3,102 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111418">
   <title>Donanım İzleyici</title>
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/dashboard.js" defer></script>
 </head>
 <body>
-  <header>
-    <div><h1>Donanım İzleyici</h1><p id="device">Cihaz bekleniyor</p></div>
-    <span id="connection" role="status">Bağlanıyor</span>
-  </header>
-  <main>
-    <section aria-label="Canlı ölçümler" class="metrics" id="metrics"></section>
-    <div class="workspace">
-      <section class="panel" aria-labelledby="history-title">
-        <div class="bar"><h2 id="history-title">Ölçüm geçmişi</h2>
+  <aside class="rail">
+    <a class="brand" href="#genel" aria-label="Donanım İzleyici, genel bakış"><span class="brand-icon" aria-hidden="true">∿</span><span>Donanım<span class="brand-secondary"> İzleyici</span></span></a>
+    <nav aria-label="Uygulama bölümleri">
+      <a href="#genel" data-view="genel"><span aria-hidden="true">▦</span>Genel bakış</a>
+      <a href="#gecmis" data-view="gecmis"><span aria-hidden="true">◷</span>Ölçüm geçmişi</a>
+      <a href="#uyarilar" data-view="uyarilar"><span aria-hidden="true">◇</span>Uyarılar <span class="nav-count" id="nav-count" hidden></span></a>
+      <a href="#asistan" data-view="asistan"><span aria-hidden="true">✦</span>Sağlık asistanı</a>
+    </nav>
+    <div class="machine"><p>İzlenen bilgisayar</p><strong id="device">Ölçüm bekleniyor</strong><span id="gpu-name"></span></div>
+  </aside>
+  <main class="application" id="main">
+    <header class="topbar">
+      <span id="connection" role="status" class="connection">Bağlanıyor</span>
+      <span id="sample-time" class="last-sample"></span>
+    </header>
+    <section id="view-genel" data-screen="genel" aria-labelledby="overview-title">
+      <div class="page-heading"><h1 id="overview-title" tabindex="-1">Genel bakış</h1><p>Bilgisayarının anlık yükü, sıcaklığı ve uyarıları.</p></div>
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="section-label">Sistem sağlığı</p>
+          <h2 id="health-status">Ölçüm bekleniyor</h2>
+          <p id="health-context">İlk ölçüm geldiğinde donanım durumu burada görünür.</p>
+          <a class="button button-primary" href="#asistan">Sağlık özetine bak <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="score-ring" id="score-ring"><div><strong id="score">—</strong><span>/ 100</span></div></div>
+      </div>
+      <section aria-label="Canlı ölçümler" class="metrics" id="metrics"></section>
+      <div class="overview-grid">
+        <section class="panel" aria-labelledby="trend-title">
+          <div class="bar panel-head">
+            <div><h2 id="trend-title">Canlı eğilim</h2><p id="chart-caption">Son 10 dakikadaki ölçümler</p></div>
+            <select id="trend-range" aria-label="Grafik zaman aralığı">
+              <option value="10">Son 10 dk</option><option value="30">Son 30 dk</option><option value="60">Son 1 saat</option>
+            </select>
+          </div>
+          <div class="segments" id="chart-modes" role="group" aria-label="Grafik ölçümü">
+            <button type="button" data-chart="temperature" aria-pressed="true">Sıcaklık</button>
+            <button type="button" data-chart="utilization" aria-pressed="false">Kullanım</button>
+          </div>
+          <div class="chart-area"><canvas id="trend" role="img" aria-label="Son ölçümlerin zaman grafiği"></canvas><p id="chart-message">Ölçümler yükleniyor…</p></div>
+          <p class="legend"><span><i class="series-a"></i><span id="legend-a">CPU</span></span><span><i class="series-b"></i><span id="legend-b">GPU</span></span></p>
+        </section>
+        <section class="panel" aria-labelledby="overview-alert-title">
+          <div class="bar panel-head"><div><h2 id="overview-alert-title">Aktif uyarılar</h2><p>Son 15 dakika</p></div><a class="text-link" href="#uyarilar">Tümü ↗</a></div>
+          <div id="overview-alerts"></div>
+        </section>
+      </div>
+    </section>
+    <section id="view-gecmis" data-screen="gecmis" hidden aria-labelledby="history-title">
+      <div class="page-heading"><h1 id="history-title" tabindex="-1">Ölçüm geçmişi</h1><p>Saklanan ölçüm özetlerini zaman aralığına göre incele.</p></div>
+      <section class="panel">
+        <div class="bar panel-head"><h2>Telemetri özetleri</h2>
           <select id="window" aria-label="Özet aralığı">
             <option value="1m">Dakikalık</option><option value="1h">Saatlik</option><option value="1d">Günlük</option>
           </select>
         </div>
-        <div class="scroll"><table>
-          <thead><tr><th>Dönem sonu</th><th>CPU ort.</th><th>CPU en sıcak</th><th>GPU en sıcak</th><th>Ölçüm</th></tr></thead>
-          <tbody id="history"></tbody>
-        </table></div>
+        <div class="scroll"><table><thead><tr><th scope="col">Dönem sonu</th><th scope="col">CPU ort.</th><th scope="col">CPU en sıcak</th><th scope="col">GPU en sıcak</th><th scope="col">Ölçüm</th></tr></thead><tbody id="history"></tbody></table></div>
       </section>
-      <section class="panel assistant" aria-labelledby="assistant-title">
-        <h2 id="assistant-title">Sağlık asistanı</h2>
+    </section>
+    <section id="view-uyarilar" data-screen="uyarilar" hidden aria-labelledby="alerts-title">
+      <div class="page-heading"><h1 id="alerts-title" tabindex="-1">Uyarılar</h1><p>Uyarıların ayrıntılarını ve olay anındaki ölçümleri incele.</p></div>
+      <div class="alert-groups">
+        <section class="panel" aria-labelledby="active-title">
+          <div class="panel-head"><h2 id="active-title">Aktif uyarılar</h2><p>Son 15 dakikadaki onaylanmamış uyarılar</p></div>
+          <div id="active-alerts"></div>
+        </section>
+        <section class="panel" aria-labelledby="past-title">
+          <div class="panel-head"><h2 id="past-title">Geçmiş uyarılar</h2></div>
+          <div id="past-alerts"></div>
+        </section>
+      </div>
+    </section>
+    <section id="view-asistan" data-screen="asistan" hidden aria-labelledby="assistant-title">
+      <div class="page-heading"><h1 id="assistant-title" tabindex="-1">Sağlık asistanı</h1><p>Ölçümlerin hakkında soru sor veya donanım raporu oluştur.</p></div>
+      <section class="panel assistant">
         <form id="assistant">
           <label for="question">Bilgisayarın hakkında sor</label>
           <input id="question" name="question" minlength="2" maxlength="1000" placeholder="CPU sıcaklığı şu an kaç derece?">
-          <label class="check"><input id="weekly" type="checkbox"> Son 7 günü dahil et</label>
-          <div class="actions"><button type="submit">Sor</button><button type="button" id="report">Sağlık özeti al</button></div>
+          <div class="actions">
+            <label class="check"><input id="weekly" type="checkbox"> Son 7 günü dahil et</label>
+            <div class="button-group"><button type="button" id="report">Sağlık özeti al</button><button type="submit" class="button-primary">Sor</button></div>
+          </div>
         </form>
-        <output id="answer" aria-live="polite"></output>
+        <p id="answer-source" class="answer-source" hidden></p>
+        <output id="answer" aria-live="polite" hidden></output>
       </section>
-      <section class="panel alerts" aria-labelledby="alerts-title">
-        <h2 id="alerts-title">Uyarılar</h2>
-        <div class="alert-groups">
-          <section aria-labelledby="active-title">
-            <h3 id="active-title">Aktif uyarılar</h3>
-            <p class="alert-note">Son 15 dakikadaki onaylanmamış uyarılar</p>
-            <div id="active-alerts"></div>
-          </section>
-          <section aria-labelledby="past-title">
-            <h3 id="past-title">Geçmiş uyarılar</h3>
-            <div id="past-alerts"></div>
-          </section>
-        </div>
-      </section>
-    </div>
+    </section>
   </main>
   <dialog id="alert-details" aria-labelledby="evidence-title">
-    <div class="bar">
-      <h2 id="evidence-title">Uyarı ayrıntısı</h2>
-      <form method="dialog"><button>Kapat</button></form>
-    </div>
+    <div class="bar"><h2 id="evidence-title">Uyarı ayrıntısı</h2><form method="dialog"><button>Kapat</button></form></div>
     <div id="evidence" aria-live="polite"></div>
   </dialog>
 </body>

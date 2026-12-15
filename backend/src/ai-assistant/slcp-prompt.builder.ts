@@ -137,6 +137,7 @@ export function buildReportPrompt(ctx: DiagnosticContext): {
     'Kurallar:',
     '1. Kesinlikle uydurma metrik veya olay ekleme; yalnızca verilen bağlama ve RAG bilgi tabanına dayan.',
     '2. İlgili RAG kayıtlarını [KB-...] koduyla referans göster.',
+    'Uyarıyla ölçülen belirtiyi ve olası nedeni ayrı ifade et. Bir olayın gerçekleştiğini yalnızca karşılık gelen olay kaydı varsa söyle.',
     'Haftalık özet istenmişse tarih aralığını ve ölçüm alınan dakika sayısını belirt. Geçmiş olayları güncel sağlıktan ayır.',
     '3. Yanıtını SADECE geçerli JSON olarak ver (Markdown kod bloğu dışına metin yazma).',
     'Beklenen JSON şeması:',
@@ -159,6 +160,7 @@ export function buildChatPrompt(
     'Sadece verilen canlı telemetri, SQL özetleri, hata logları ve RAG bilgi tabanı maddelerine dayanarak soruyu yanıtla.',
     'Teknik terim kullanırsan yanında mutlaka sade açıklamasını da ver (ör. "VRAM — ekran kartının kendi belleği").',
     'Referans aldığın RAG bilgi tabanı maddelerini [KB-...] şeklinde belirt.',
+    'Önce sorulan bileşene veya ölçüme cevap ver. Bir olayın gerçekleştiğini yalnızca karşılık gelen olay kaydı varsa söyle.',
     'Haftalık özet istenmişse yalnızca haftalık özetin desteklediği sonuçları ve veri kapsamını belirt.',
   ].join('\n');
 
