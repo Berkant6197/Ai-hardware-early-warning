@@ -2,6 +2,7 @@
 
 import platform
 import socket
+import sys
 from functools import lru_cache
 from typing import Any, Dict, List
 
@@ -40,7 +41,9 @@ def get_cpu_telemetry() -> Dict[str, Any]:
     per_core = psutil.cpu_percent(interval=None, percpu=True)
     overall = round(sum(per_core) / len(per_core), 2) if per_core else 0.0
     freq = psutil.cpu_freq()
-    stats = psutil.cpu_stats()
+    # The Windows native cpu_stats call can terminate the collector on access violation.
+    # These optional counters are not used by the alert engine.
+    stats = None if sys.platform == "win32" else psutil.cpu_stats()
 
     return {
         "usage_percent": overall,
@@ -48,8 +51,8 @@ def get_cpu_telemetry() -> Dict[str, Any]:
         "frequency_mhz": round(freq.current, 1) if freq else None,
         "logical_cores": psutil.cpu_count(logical=True) or 0,
         "physical_cores": psutil.cpu_count(logical=False) or 0,
-        "ctx_switches": stats.ctx_switches,
-        "interrupts": stats.interrupts,
+        "ctx_switches": stats.ctx_switches if stats is not None else None,
+        "interrupts": stats.interrupts if stats is not None else None,
     }
 
 
