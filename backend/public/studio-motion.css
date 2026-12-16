@@ -1,0 +1,122 @@
+@keyframes studio-page-enter {
+  from { opacity: .3; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes studio-loading-sweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(110%); }
+}
+
+@keyframes studio-status-enter {
+  from { opacity: .45; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#workspace-view.page-enter {
+  animation: studio-page-enter var(--motion-base, 240ms) var(--ease, ease-out);
+}
+
+.status-pill {
+  transition: color var(--motion-fast, 160ms), border-color var(--motion-fast, 160ms), background-color var(--motion-fast, 160ms);
+}
+
+.status-pill.has-dot::before { transition: background-color var(--motion-fast, 160ms); }
+
+.nav-badge:not([hidden]), [data-enter="alert"] {
+  animation: studio-status-enter var(--motion-fast, 160ms) var(--ease, ease-out);
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  min-block-size: 1em;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface);
+}
+
+.skeleton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #b6ceff25 46%, transparent);
+  animation: studio-loading-sweep 1050ms ease-in-out infinite;
+}
+
+#assistant-drawer,
+dialog[data-drawer] {
+  inset: 0 0 0 auto;
+  width: min(100%, 480px);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  border-block: 0;
+  border-inline-end: 0;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  opacity: 0;
+  transform: translateX(18px);
+  transition: transform 220ms var(--ease, ease-out), opacity 180ms ease-out, display 220ms allow-discrete, overlay 220ms allow-discrete;
+}
+
+#assistant-drawer[open],
+dialog[data-drawer][open] {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+#assistant-drawer::backdrop,
+dialog[data-drawer]::backdrop {
+  background-color: #03061000;
+  transition: background-color 220ms ease-out, display 220ms allow-discrete, overlay 220ms allow-discrete;
+}
+
+#assistant-drawer[open]::backdrop,
+dialog[data-drawer][open]::backdrop {
+  background-color: #030610bb;
+}
+
+@starting-style {
+  #assistant-drawer[open],
+  dialog[data-drawer][open] { opacity: 0; transform: translateX(18px); }
+  #assistant-drawer[open]::backdrop,
+  dialog[data-drawer][open]::backdrop { background-color: #03061000; }
+}
+
+.drawer-top {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 3px 12px;
+  margin-block-end: 14px;
+  background: var(--panel);
+  border-block-end: 1px solid var(--line);
+}
+
+html[data-visibility="hidden"] *,
+html[data-visibility="hidden"] *::before,
+html[data-visibility="hidden"] *::after {
+  animation-play-state: paused !important;
+}
+
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after,
+html[data-motion="reduced"] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
