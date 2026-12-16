@@ -255,29 +255,50 @@ test('telemetry, workload detection and reporting', async (t) => {
     assert.deepEqual(await alerts(host), []);
   });
 
-  await t.test('preserves persistent anomalies and direct hardware warnings', async () => {
+  await t.test('ignores short GPU temperature spikes and preserves direct hardware warnings', async () => {
     const host = 'persistent';
-    const start = Date.now() - 45 * SECOND;
+    const start = Date.now() - 65 * SECOND;
     for (let i = 0; i < 10; i++) {
       await measure(host, start + i * 2 * SECOND, { cpu: 72, load: 95, temp: 60 });
     }
     for (let i = 10; i < 13; i++) {
       await measure(host, start + i * 2 * SECOND, { cpu: 72, load: 95, temp: 71 });
     }
-    assert.ok((await alerts(host)).some((alert) => alert.category === 'MULTIVARIATE_ZSCORE'));
+    for (let i = 13; i < 21; i++) {
+      await measure(host, start + i * 2 * SECOND, { cpu: 72, load: 95, temp: 83 });
+    }
+    assert.deepEqual(await alerts(host), []);
 
-    const tempTime = start + 26 * SECOND;
+    const tempTime = start + 42 * SECOND;
     const event = {
       record_number: 20, event_id: 18, source: 'WHEA-Logger', event_type: 'Error',
       time: new Date(tempTime).toISOString(), message: 'Synthetic test event',
     };
     const hot = await measure(host, tempTime, { cpu: 3, load: 4, temp: 90, errors: [event] });
     assert.equal(hot.workloadState, 'TRANSITION');
-    const categories = (await alerts(host)).map((alert) => alert.category);
-    assert.ok(categories.includes('THERMAL_THROTTLING'));
+    const currentAlerts = await alerts(host);
+    const categories = currentAlerts.map((alert) => alert.category);
+    assert.ok(currentAlerts.some((alert) => alert.category === 'THERMAL_THROTTLING' && alert.severity === 'CRITICAL'));
     assert.ok(categories.includes('WHEA_HARDWARE_ERROR'));
     const repeated = await measure(host, tempTime + 2 * SECOND, { errors: [event] });
     assert.equal(repeated.hardwareErrorsStored, 0);
+  });
+
+  await t.test('warns after sustained GPU heat or a sustained rise under load', async () => {
+    const start = Date.now() - 55 * SECOND;
+    for (let i = 0; i <= 30; i++) {
+      await measure('gpu-hot-plateau', start + i * SECOND, { cpu: 70, load: 80, temp: 83 });
+      if (i === 29) assert.deepEqual(await alerts('gpu-hot-plateau'), []);
+    }
+    assert.ok((await alerts('gpu-hot-plateau')).some((alert) =>
+      alert.category === 'THERMAL_THROTTLING' && alert.severity === 'WARNING'));
+
+    for (let i = 0; i <= 10; i++) {
+      await measure('gpu-hot-trend', start + i * 2 * SECOND, { cpu: 70, load: 80, temp: 78 + i * 0.15 });
+      if (i === 9) assert.deepEqual(await alerts('gpu-hot-trend'), []);
+    }
+    assert.ok((await alerts('gpu-hot-trend')).some((alert) =>
+      alert.category === 'THERMAL_THROTTLING' && alert.severity === 'WARNING'));
   });
 
   await t.test('requires sustained process growth and rejects a loading plateau', async () => {

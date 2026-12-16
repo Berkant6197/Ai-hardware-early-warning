@@ -26,6 +26,22 @@ interface CandidateAlert {
 }
 
 const ALERT_COOLDOWN_MS = 30_000;
+const RECENT_SAMPLE_LIMIT = 20;
+const GPU_TREND_MIN_TEMP_C = 78;
+const GPU_SUSTAINED_HIGH_TEMP_C = 82;
+const GPU_TREND_CONFIRMATION_MS = 20_000;
+const GPU_HIGH_TEMP_CONFIRMATION_MS = 30_000;
+
+function sustainedGpuTemperatureMs(window: TelemetrySnapshot[], minimumTempC: number) {
+  const latest = window[window.length - 1];
+  let start = Number(latest.timestampMs);
+  for (let i = window.length - 1; i >= 0; i--) {
+    const sample = window[i];
+    if (sample.gpuTempC === null || sample.gpuTempC < minimumTempC || sample.gpuName !== latest.gpuName) break;
+    start = Number(sample.timestampMs);
+  }
+  return Number(latest.timestampMs) - start;
+}
 
 @Injectable()
 export class AnomalyDetectorService {
@@ -38,7 +54,7 @@ export class AnomalyDetectorService {
     private readonly errorRepo: Repository<HardwareErrorEvent>,
   ) {}
 
-  async getRecentWindow(snapshot: TelemetrySnapshot, durationMs = 120_000, limit = 20) {
+  async getRecentWindow(snapshot: TelemetrySnapshot, durationMs = 120_000, limit = RECENT_SAMPLE_LIMIT) {
     const timestampMs = Number(snapshot.timestampMs);
     const recentDesc = await this.snapshotRepo.find({
       where: { host: snapshot.host, timestampMs: Between(timestampMs - durationMs, timestampMs) },
@@ -64,7 +80,7 @@ export class AnomalyDetectorService {
     const extras = parseRawExtras(snapshot.rawPayloadJson);
     const candidates: CandidateAlert[] = [];
 
-    this.checkThermalThrottling(snapshot, window, extras.gpuClockMhz, stableWorkload, candidates);
+    await this.checkThermalThrottling(snapshot, window, extras.gpuClockMhz, stableWorkload, candidates);
     this.checkVramBottleneck(snapshot, window, stableWorkload, candidates);
     const memoryWindow = snapshot.ramUsagePct >= 72
       ? await this.getRecentWindow(snapshot, 300_000, 1501) : window;
@@ -112,13 +128,13 @@ export class AnomalyDetectorService {
     return { alerts: persisted, workloadState };
   }
 
-  private checkThermalThrottling(
+  private async checkThermalThrottling(
     snapshot: TelemetrySnapshot,
     window: TelemetrySnapshot[],
     currentClockMhz: number | null,
     stableWorkload: boolean,
     out: CandidateAlert[],
-  ): void {
+  ): Promise<void> {
     const gpuTemp = snapshot.gpuTempC;
     if (gpuTemp === null) return;
 
@@ -180,19 +196,35 @@ export class AnomalyDetectorService {
           tempSlopePerMin: tempSlope,
         },
       });
-    } else if (stableWorkload && gpuLoad >= 65 && comparable.length >= 5 &&
-               gpuTemp >= 78 && tempSlope !== null && tempSlope >= 2.5) {
+      return;
+    }
+
+    if (gpuTemp < GPU_TREND_MIN_TEMP_C) return;
+    // Faster collectors can fill the normal sample window before the confirmation interval has elapsed.
+    const thermalWindow = window.length >= RECENT_SAMPLE_LIMIT &&
+      Number(snapshot.timestampMs) - Number(window[0].timestampMs) < GPU_HIGH_TEMP_CONFIRMATION_MS
+      ? await this.getRecentWindow(snapshot, GPU_HIGH_TEMP_CONFIRMATION_MS, 1501) : window;
+    const highDurationMs = sustainedGpuTemperatureMs(thermalWindow, GPU_SUSTAINED_HIGH_TEMP_C);
+    const trendDurationMs = sustainedGpuTemperatureMs(thermalWindow, GPU_TREND_MIN_TEMP_C);
+    const sustainedHigh = highDurationMs >= GPU_HIGH_TEMP_CONFIRMATION_MS;
+    const risingUnderLoad = stableWorkload && gpuLoad >= 65 && comparable.length >= 5 &&
+      trendDurationMs >= GPU_TREND_CONFIRMATION_MS && tempSlope !== null && tempSlope >= 2.5;
+    if (sustainedHigh || risingUnderLoad) {
+      const durationSeconds = Math.floor((sustainedHigh ? highDurationMs : trendDurationMs) / 1000);
       out.push({
         category: 'THERMAL_THROTTLING',
         severity: 'WARNING',
         component: 'GPU',
-        title: 'Erken Uyarı: Hızlı GPU Sıcaklık Artış Trendi',
-        description: `GPU sıcaklığı ${gpuTemp}°C iken dakikada +${tempSlope}°C hızla yükseliyor; termal sınıra yaklaşılıyor.`,
+        title: sustainedHigh ? 'Uzun Süren Yüksek GPU Sıcaklığı' : 'Erken Uyarı: GPU Sıcaklık Artış Trendi',
+        description: sustainedHigh
+          ? `GPU sıcaklığı son ${durationSeconds} saniyedir ${GPU_SUSTAINED_HIGH_TEMP_C}°C veya üzerinde. Son ölçüm ${gpuTemp}°C.`
+          : `GPU sıcaklığı son ${durationSeconds} saniyedir ${GPU_TREND_MIN_TEMP_C}°C veya üzerinde ve benzer yükte dakikada ${tempSlope}°C artış gösteriyor. Son ölçüm ${gpuTemp}°C.`,
         confidence: 0.84,
         metrics: {
           gpuTempC: gpuTemp,
           gpuLoadPct: gpuLoad,
           tempSlopePerMin: tempSlope,
+          durationSeconds,
         },
       });
     }
@@ -374,7 +406,6 @@ export class AnomalyDetectorService {
       ['cpuUsagePct', (s) => s.cpuUsagePct, 3],
       ['ramUsagePct', (s) => s.ramUsagePct, 1],
       ['diskTotalMbS', (s) => s.diskReadMbS + s.diskWriteMbS, 10],
-      ['gpuTempC', (s) => s.gpuTempC, 1.5],
     ];
 
     const zScores: Record<string, number> = {};
@@ -395,27 +426,12 @@ export class AnomalyDetectorService {
       Math.sqrt(zVals.reduce((sum, z) => sum + z * z, 0) / eligibleMetrics),
     );
     const maxAbsZ = round2(Math.max(...zVals.map((z) => Math.abs(z))));
-    // CPU, RAM allocation and I/O increases describe workload on their own.
-    // Temperature supplies an independent physical signal for a warning.
-    const hasThermalEvidence = zScores.gpuTempC !== undefined;
-    const severity: AnomalySeverity = hasThermalEvidence ? 'WARNING' : 'INFO';
-
-    if (hasThermalEvidence && zVals.length >= 2 && rmsZ >= 3.5) {
+    if (rmsZ >= 2.5 || maxAbsZ >= 3.2) {
       out.push({
         category: 'MULTIVARIATE_ZSCORE',
-        severity: 'CRITICAL',
+        severity: 'INFO',
         component: 'SYSTEM',
-        title: 'Çok Değişkenli İstatistiksel Anomali Sıçraması',
-          description: `Benzer yük koşullarına göre kalıcı istatistiksel sapma gözlendi (RMS Z=${rmsZ}, Max |Z|=${maxAbsZ}).`,
-        confidence: 0.88,
-        metrics: { rmsZ, maxAbsZ, zScores },
-      });
-    } else if (rmsZ >= 2.5 || maxAbsZ >= 3.2) {
-      out.push({
-        category: 'MULTIVARIATE_ZSCORE',
-        severity,
-        component: 'SYSTEM',
-        title: hasThermalEvidence ? 'Kalıcı Sıcaklık Sapması' : 'Kaynak Kullanımı Artışı',
+        title: 'Kaynak Kullanımı Artışı',
         description: `Telemetri, benzer yükteki ölçümlere göre art arda ${CONFIRMATION_SAMPLES} örnekte saptı (RMS Z=${rmsZ}, Max |Z|=${maxAbsZ}).`,
         confidence: 0.78,
         metrics: { rmsZ, maxAbsZ, zScores },
