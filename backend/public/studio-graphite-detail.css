@@ -1,0 +1,99 @@
+/* Diagnostic surfaces share the graphite controls while keeping severity colors semantic. */
+#workspace-view[data-route="uyarilar"] .diagnostic-segments [aria-pressed="true"] {
+  background: var(--graph-raised);
+  color: var(--graph-ink);
+  box-shadow: inset 0 -1px var(--graph-accent);
+}
+
+#workspace-view[data-route="uyarilar"] :is(.diagnostic-list-panel, .diagnostic-detail),
+:is(.history-plot, .history-events, .history-week) {
+  border-block-start-color: color-mix(in srgb, var(--graph-accent) 28%, var(--graph-line));
+}
+
+#workspace-view[data-route="uyarilar"] .diagnostic-row[aria-pressed="true"] {
+  background: var(--graph-raised);
+}
+
+#workspace-view[data-route="uyarilar"] .diagnostic-row[data-tone="warning"][aria-pressed="true"] {
+  box-shadow: inset 2px 0 var(--amber);
+}
+
+#workspace-view[data-route="uyarilar"] .diagnostic-row[data-tone="critical"][aria-pressed="true"] {
+  box-shadow: inset 2px 0 var(--danger);
+}
+
+#workspace-view[data-route="uyarilar"] .diagnostic-detail:has(> .diagnostic-meta [data-tone="warning"]) {
+  border-block-start-color: var(--amber);
+}
+
+#workspace-view[data-route="uyarilar"] .diagnostic-detail:has(> .diagnostic-meta [data-tone="critical"]) {
+  border-block-start-color: var(--danger);
+}
+
+.evidence-chart,
+.history-graph,
+.history-stat {
+  background: var(--graph-bg);
+}
+
+.history-graph {
+  border: 1px solid var(--graph-line);
+  border-radius: var(--radius-sm);
+}
+
+.history-range button[aria-pressed="true"] {
+  background: var(--graph-raised);
+  border-color: var(--graph-accent);
+  color: var(--graph-ink);
+}
+
+.history-load-band { fill: var(--mint); }
+.history-load-key { background: color-mix(in srgb, var(--mint) 35%, transparent); }
+.history-event-line { stroke: var(--amber); }
+.history-event-key { border-color: var(--amber); }
+.history-pointer i { border-color: var(--graph-muted); }
+
+.history-event[data-level="WARNING"] .history-event-focus::before { background: var(--amber); }
+.history-event:is([data-level="CRITICAL"], [data-level="HARDWARE"]) .history-event-focus::before {
+  background: var(--danger);
+}
+
+/* The same console also renders inside the assistant drawer. */
+.assistant-console { background: var(--graph-bg); }
+
+.assistant-welcome {
+  background: radial-gradient(ellipse at 50% 0%, var(--graph-raised), transparent 72%);
+}
+
+.assistant-emblem,
+.assistant-hero {
+  color: var(--graph-accent);
+  background: var(--graph-raised);
+  border-color: var(--graph-line);
+}
+
+.assistant-hero {
+  box-shadow: inset 0 1px color-mix(in srgb, var(--graph-accent) 22%, transparent);
+}
+
+.assistant-line[data-role="user"] {
+  background: var(--graph-raised);
+  border-color: color-mix(in srgb, var(--graph-accent) 35%, var(--graph-line));
+}
+
+.assistant-line-head,
+.assistant-metrics dd { color: var(--graph-accent); }
+
+@media (max-width: 480px) {
+  .history-axis {
+    gap: 2px;
+    font-size: .68rem;
+  }
+
+  .history-tooltip { width: min(185px, 52vw); }
+  .assistant-toolbar,
+  .assistant-form { padding-inline: 12px; }
+
+  .assistant-input { gap: 6px; }
+  .assistant-messages:not(:empty) { padding: 14px; }
+}

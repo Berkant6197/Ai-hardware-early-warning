@@ -46,6 +46,43 @@ function percentile95(values: number[]): number {
   return round2(sorted[idx]);
 }
 
+function coolingReadings(sensors: CreateTelemetryDto['sensors']) {
+  const caseFans: Array<{ name: string; rpm: number }> = [];
+  let cpuFanRpm: number | null = null;
+  const fans = Array.isArray(sensors?.fan_rpms) ? sensors.fan_rpms.slice(0, 32) : [];
+  for (const fan of fans) {
+    const name = typeof fan?.name === 'string' ? fan.name.trim() : '';
+    const rpm = fan?.rpm;
+    if (typeof rpm !== 'number' || !Number.isFinite(rpm) || rpm < 0) continue;
+    if (/^cpu\s*fan\b/i.test(name)) cpuFanRpm = Math.max(cpuFanRpm ?? 0, rpm);
+    // Unused motherboard headers can report 0 RPM without an attached fan.
+    if (rpm > 0 && /^(?:system|sys|chassis|cha|case)[\s_-]*fan\b/i.test(name)) {
+      caseFans.push({ name: name.slice(0, 64), rpm });
+    }
+  }
+  return { cpuFanRpm, caseFans };
+}
+
+function processorModel(profile: CreateTelemetryDto['host_profile']) {
+  return typeof profile?.cpu_model === 'string' ? profile.cpu_model.trim().slice(0, 120) || null : null;
+}
+
+function gpuAdapters(gpus: CreateTelemetryDto['gpu']) {
+  if (!Array.isArray(gpus)) return [];
+  const reading = (value: number | null | undefined) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : null;
+  return gpus.map((gpu, index) => ({
+    adapterKey: typeof gpu?.id === 'number' ? String(gpu.id) : `index-${index}`,
+    gpuName: typeof gpu?.name === 'string' ? gpu.name.trim().slice(0, 128) || null : null,
+    gpuLoadPct: reading(gpu?.load_percent),
+    gpuTempC: reading(gpu?.temperature_c),
+    gpuVramPct: reading(gpu?.vram_usage_percent),
+    gpuPowerW: reading(gpu?.power_draw_w),
+    gpuFanPct: reading(gpu?.fan_speed_percent),
+    gpuFanRpm: reading(gpu?.fan_speed_rpm),
+  }));
+}
+
 @Injectable()
 export class TelemetryService {
   private readonly logger = new Logger(TelemetryService.name);
@@ -151,6 +188,9 @@ export class TelemetryService {
     if (evaluation) {
       this.gateway.emitTelemetryUpdate({
         ...this.formatSnapshot(saved),
+        ...coolingReadings(dto.sensors),
+        gpuAdapters: gpuAdapters(dto.gpu),
+        cpuModel: processorModel(dto.host_profile),
         workloadState: evaluation.workloadState,
       });
     }
@@ -183,8 +223,17 @@ export class TelemetryService {
   async getLatest(host?: string) {
     const row = await findLatestSnapshot(this.snapshotRepo, host);
     if (!row) return null;
+    let raw: CreateTelemetryDto | undefined;
+    try {
+      raw = JSON.parse(row.rawPayloadJson);
+    } catch {
+      // Imported snapshots may have no collector payload.
+    }
     return {
       ...this.formatSnapshot(row),
+      ...coolingReadings(raw?.sensors),
+      gpuAdapters: gpuAdapters(raw?.gpu),
+      cpuModel: processorModel(raw?.host_profile),
       workloadState: isLiveTelemetry(row.timestampMs)
         ? describeWorkload(await this.anomalyDetector.getRecentWindow(row))
         : 'INSUFFICIENT_DATA',

@@ -1,7 +1,7 @@
 """Optional extended motherboard/CPU temperature, voltage, and fan RPM sensors."""
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, Optional
 
 import requests
 
@@ -16,17 +16,26 @@ def _parse_sensor_number(raw: str) -> Optional[float]:
         return None
 
 
+def iter_lhm_nodes(node: Any) -> Iterator[Dict[str, Any]]:
+    if isinstance(node, dict):
+        yield node
+        children = node.get("Children")
+        if isinstance(children, list):
+            for child in children:
+                yield from iter_lhm_nodes(child)
+
+
 class ExtendedSensorCollector:
     """Reads CPU-identified LibreHardwareMonitor sensors."""
 
     def __init__(self, lhm_url: str = "http://127.0.0.1:8085/data.json") -> None:
         self._lhm_url = lhm_url
 
-    def _walk_lhm_node(
+    def _read_lhm_sensor(
         self, node: Dict[str, Any], state: Dict[str, Any]
     ) -> None:
-        text = (node.get("Text") or "").lower()
-        value_str = node.get("Value") or ""
+        text = str(node.get("Text") or "").lower()
+        value_str = str(node.get("Value") or "")
         parsed = _parse_sensor_number(value_str)
         sensor_id = str(node.get("SensorId") or "")
         is_cpu = sensor_id.startswith(("/amdcpu/", "/intelcpu/"))
@@ -48,39 +57,35 @@ class ExtendedSensorCollector:
             elif "rpm" in value_str.lower():
                 state["fan_rpms"].append({"name": node.get("Text", "Fan"), "rpm": parsed})
 
-        for child in node.get("Children") or []:
-            self._walk_lhm_node(child, state)
-
-    def _try_lhm(self) -> Optional[Dict[str, Any]]:
+    def read_snapshot(self) -> Optional[Dict[str, Any]]:
+        """Fetch the local sensor tree once for the current sample."""
         try:
             resp = requests.get(self._lhm_url, timeout=0.4)
             if resp.status_code != 200:
                 return None
             payload = resp.json()
-            state: Dict[str, Any] = {
-                "source": "librehardwaremonitor",
-                "cpu_temp_c": None,
-                "cpu_voltage_v": None,
-                "fan_rpms": [],
-            }
-            self._walk_lhm_node(payload, state)
-            state.pop("_temp_priority", None)
-            state.pop("_voltage_priority", None)
-            if state["cpu_temp_c"] is None:
-                state["source"] = "librehardwaremonitor_cpu_unavailable"
-            return state
-        except Exception:
+            return payload if isinstance(payload, dict) else None
+        except (requests.RequestException, ValueError):
             return None
 
-    def collect(self) -> Dict[str, Any]:
-        """Return extended sensor readings when available, else graceful empty state."""
-        lhm_data = self._try_lhm()
-        if lhm_data is not None:
-            return lhm_data
-
-        return {
+    def collect_from_snapshot(self, payload: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        state: Dict[str, Any] = {
             "source": "unavailable",
             "cpu_temp_c": None,
             "cpu_voltage_v": None,
             "fan_rpms": [],
         }
+        if payload is not None:
+            for node in iter_lhm_nodes(payload):
+                self._read_lhm_sensor(node, state)
+            state.pop("_temp_priority", None)
+            state.pop("_voltage_priority", None)
+            state["source"] = (
+                "librehardwaremonitor_cpu_unavailable"
+                if state["cpu_temp_c"] is None else "librehardwaremonitor"
+            )
+        return state
+
+    def collect(self) -> Dict[str, Any]:
+        """Return extended sensor readings when available, else graceful empty state."""
+        return self.collect_from_snapshot(self.read_snapshot())

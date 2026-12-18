@@ -130,6 +130,31 @@ test('telemetry, workload detection and reporting', async (t) => {
     assert.match(chat.answer, /61\.7°C/);
   });
 
+  await t.test('exposes both GPU adapters and RPM in the current and live readings', async (t) => {
+    const calls = t.mock.method(app.get(TelemetryGateway), 'emitTelemetryUpdate');
+    const host = 'mixed-gpu';
+    await request('telemetry', 'POST', {
+      timestamp: new Date(Date.now() - 10 * SECOND).toISOString(), host_profile: { hostname: host },
+      cpu: { usage_percent: 10 }, ram: { usage_percent: 30 },
+      disk: {},
+      gpu: [
+        { id: 0, name: 'NVIDIA GeForce', temperature_c: 44, fan_speed_percent: 25 },
+        { id: -1, name: 'AMD Radeon', temperature_c: 61.5, fan_speed_rpm: 1250 },
+      ],
+    });
+    const latest = await request(`telemetry/latest?host=${host}`);
+    assert.equal(latest.gpuTempC, 44);
+    assert.equal(latest.gpuFanPct, 25);
+    assert.deepEqual(latest.gpuAdapters.map((gpu) => [
+      gpu.adapterKey, gpu.gpuName, gpu.gpuTempC, gpu.gpuFanPct, gpu.gpuFanRpm,
+    ]), [
+      ['0', 'NVIDIA GeForce', 44, 25, null],
+      ['-1', 'AMD Radeon', 61.5, null, 1250],
+    ]);
+    assert.equal(calls.mock.callCount(), 1);
+    assert.deepEqual(calls.mock.calls[0].arguments[0].gpuAdapters, latest.gpuAdapters);
+  });
+
   await t.test('archives late samples without emitting a live update or an alert', async (t) => {
     const calls = t.mock.method(app.get(TelemetryGateway), 'emitTelemetryUpdate');
     const now = Date.now() - SECOND;

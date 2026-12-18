@@ -77,6 +77,12 @@ Ardından `backend/.env` içinde `DB_TYPE=postgres` yapıp PostgreSQL bilgilerin
 
 CPU sıcaklığı için LibreHardwareMonitor ve onun PawnIO sürücüsü kullanılır. Yerel kurulum `backend/data/tools/LibreHardwareMonitor` klasöründedir. Veri sunucusu `127.0.0.1:8085` üzerinden çalışır. Toplayıcı CPU donanım kimliğini doğrular ve `Core (Tctl/Tdie)` veya `CPU Package` sensörünü öncelikli seçer. Seçilen sensör adı ve kimliği ham ölçümde tutulur. CPU sensörü bulunamazsa sıcaklık boş kalır.
 
+### AMD Radeon GPU sensörleri
+
+Windows'ta AMD Radeon sensörleri aynı LibreHardwareMonitor veri sunucusundan okunur. AMD ekran kartı sürücüsü kurulu olmalı ve kart LibreHardwareMonitor'de görünmelidir. Otomatik başlangıç, LibreHardwareMonitor'ü ve yerel veri sunucusunu açar. Elle kurulumda LibreHardwareMonitor'ün GPU izlemesini ve `127.0.0.1:8085` üzerindeki web sunucusunu etkinleştirin.
+
+`python collector/main.py --once --dry-run` çıktısındaki `gpu` listesinde kartı ve kullanılabilir sensörleri görebilirsiniz. Çekirdek sıcaklığı, yük, VRAM, fan, güç ve saat hızları kartın ve sürücünün sunduğu ölçümlere göre doldurulur. Okunamayan değerler `null` kalır. Birden fazla ekran kartı varsa Kasa görünümünde kart seçilebilir. Fan ve termometre seçilen kartın değerlerini gösterir. Karma sistemlerde NVIDIA kartları önce listelenir ve uyarılar ilk kartı kullanır. Tüm kartların ölçümleri ham telemetride saklanır.
+
 ### Windows otomatik başlangıcı
 
 Bu bilgisayarda `Tez Hardware Telemetry` zamanlanmış görevi kuruludur. Kullanıcı Windows oturumunu açtıktan 20 saniye sonra `scripts/start-background.ps1` yönetici yetkisiyle gizli çalışır. LibreHardwareMonitor, 3001 portundaki backend ve iki saniyelik veri toplayıcı başlatılır. Backend ve sensör aracı 15 saniyelik döngülerle denetlenir. Toplayıcı bir döngü içinde kapanırsa görev çıkış kodunu kaydeder ve ilk yeniden başlatmayı gecikmeden dener. Tekrarlayan kapanışlar sonraki döngüde yeniden değerlendirilir.

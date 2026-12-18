@@ -83,14 +83,15 @@ def main() -> int:
     try:
         while max_count == 0 or step < max_count:
             cycle_start = time.monotonic()
+            lhm_snapshot = sensor_collector.read_snapshot()
             snapshot: Dict[str, Any] = {
                 "timestamp": datetime.now(timezone.utc).astimezone().isoformat(),
                 "host_profile": host_profile,
                 "cpu": get_cpu_telemetry(),
                 "ram": get_ram_telemetry(),
                 "disk": disk_collector.collect(),
-                "gpu": get_gpu_telemetry(),
-                "sensors": sensor_collector.collect(),
+                "gpu": get_gpu_telemetry(lhm_snapshot),
+                "sensors": sensor_collector.collect_from_snapshot(lhm_snapshot),
                 "top_processes": get_top_processes(limit=5),
                 "hardware_errors": event_collector.collect(),
             }

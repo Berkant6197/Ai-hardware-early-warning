@@ -1,24 +1,31 @@
 :root {
   color-scheme: dark;
-  --bg: #0a0d14;
-  --rail: #0d111a;
-  --panel: #121825;
-  --panel-raised: #171f2e;
-  --surface: #1a2435;
-  --line: #273348;
-  --line-strong: #3b4c68;
-  --text: #f2f5fd;
-  --muted: #a4afc4;
-  --text-soft: #c9d2e4;
-  --accent: #86a7ff;
-  --cyan: #62dbf5;
-  --mint: #67e6bc;
-  --amber: #ffc783;
-  --danger: #ff8ea2;
-  --violet: #bdabff;
-  --radius-sm: 8px;
-  --radius-md: 13px;
-  --radius-lg: 17px;
+  --graph-bg: #151719;
+  --graph-surface: #202326;
+  --graph-raised: #282c2f;
+  --graph-line: #3a3d3f;
+  --graph-ink: #efece5;
+  --graph-muted: #aaa9a1;
+  --graph-accent: #b6a48b;
+  --bg: var(--graph-bg);
+  --rail: #191b1c;
+  --panel: var(--graph-surface);
+  --panel-raised: var(--graph-raised);
+  --surface: #303334;
+  --line: var(--graph-line);
+  --line-strong: #575852;
+  --text: var(--graph-ink);
+  --muted: var(--graph-muted);
+  --text-soft: #d3d0c7;
+  --accent: var(--graph-accent);
+  --cyan: #a7c8d2;
+  --mint: #9bccb7;
+  --amber: #eeb879;
+  --danger: #ffa396;
+  --violet: #c5b4d9;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
   --ease: cubic-bezier(.22, 1, .36, 1);
   --motion-fast: 160ms;
   --motion-base: 240ms;
@@ -28,7 +35,7 @@
   --content-width: 1600px;
   --content-gutter: clamp(20px, 2.45vw, 45px);
   --mono: "Cascadia Code", "IBM Plex Mono", "Consolas", monospace;
-  font-family: "Geist", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
@@ -66,10 +73,10 @@ button, input, select, textarea, a, summary { -webkit-tap-highlight-color: trans
   outline-offset: 3px;
 }
 
-::selection { color: var(--text); background: #395894; }
+::selection { color: var(--bg); background: var(--accent); }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
-h1 { font-size: clamp(1.9rem, 3.1vw, 3.1rem); font-weight: 650; letter-spacing: -.055em; }
+h1 { font-size: clamp(1.9rem, 3.1vw, 3.1rem); font-weight: 720; letter-spacing: -.047em; }
 h2 { font-size: clamp(1.15rem, 1.6vw, 1.48rem); font-weight: 650; letter-spacing: -.032em; }
 h3 { font-size: 1rem; font-weight: 620; letter-spacing: -.016em; }
 svg { flex-shrink: 0; vertical-align: middle; }
@@ -79,9 +86,7 @@ canvas { max-width: 100%; }
   display: grid;
   min-height: 100vh;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  background:
-    radial-gradient(ellipse 54rem 29rem at 52% 0%, #17223c 0%, transparent 88%),
-    var(--bg);
+  background: var(--bg);
   transition: grid-template-columns var(--motion-base) var(--ease);
 }
 
@@ -122,11 +127,11 @@ canvas { max-width: 100%; }
   width: 34px;
   height: 34px;
   place-items: center;
-  border-radius: 10px;
-  border: 1px solid #4b67a2;
-  background: linear-gradient(145deg, #293d75, #172e51);
-  color: #aaceff;
-  box-shadow: inset 0 1px #ffffff19;
+  border-radius: var(--radius-sm);
+  border: 1px solid #5a5246;
+  background: linear-gradient(145deg, #37332d, #252421);
+  color: #e3cbb0;
+  box-shadow: inset 0 1px #ffffff12;
 }
 
 .brand-mark svg, .brand-icon svg { width: 23px; height: 23px; }
@@ -165,9 +170,9 @@ canvas { max-width: 100%; }
 
 .side-nav a:hover { background-color: var(--panel-raised); color: var(--text); }
 .side-nav a[aria-current="page"], .side-nav a.active {
-  border-color: #344d7c;
-  background: #1c2a46;
-  color: #c9d9ff;
+  border-color: #514b42;
+  background: #302c27;
+  color: var(--text);
 }
 
 .side-nav a[aria-current="page"]::before, .side-nav a.active::before {
@@ -186,7 +191,7 @@ canvas { max-width: 100%; }
   margin-inline-start: auto;
   padding: 1px 6px;
   border-radius: 5px;
-  background: #47332a;
+  background: #392c24;
   color: var(--amber);
   font-family: var(--mono);
   font-size: .72rem;
@@ -212,7 +217,7 @@ canvas { max-width: 100%; }
   height: 28px;
   place-items: center;
   border-radius: 6px;
-  background: #1e2c48;
+  background: var(--panel-raised);
   color: var(--accent);
 }
 .device-icon svg { width: 17px; height: 17px; }
@@ -249,7 +254,7 @@ canvas { max-width: 100%; }
   gap: 12px 20px;
   padding: 10px var(--content-gutter);
   border-block-end: 1px solid var(--line);
-  background: #0d1421f5;
+  background: var(--rail);
 }
 
 .topbar-start, .topbar-group, .topbar-actions, .topbar-status {
@@ -314,7 +319,7 @@ canvas { max-width: 100%; }
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   padding: clamp(15px, 1.65vw, 23px);
-  box-shadow: inset 0 1px #c8deff09;
+  box-shadow: inset 0 1px #efece508;
 }
 
 .button, button:not([class]) {
@@ -335,8 +340,8 @@ canvas { max-width: 100%; }
 
 .button:hover, button:not([class]):hover { border-color: var(--line-strong); background-color: var(--surface); }
 .button:active, button:not([class]):active { transform: translateY(1px); }
-.button.primary, .button-primary { border-color: #405eaf; background: #b2c8ff; color: #102044; }
-.button.primary:hover, .button-primary:hover { border-color: #91b6ff; background: #cbdcff; color: #102044; }
+.button.primary, .button-primary { border-color: #c5b297; background: #d8c5a9; color: #211e19; }
+.button.primary:hover, .button-primary:hover { border-color: #eddeca; background: #eddeca; color: #211e19; }
 .button.icon-only { width: 36px; padding-inline: 0; }
 .button.quiet { background: transparent; border-color: transparent; color: var(--muted); }
 .button.quiet:hover { color: var(--text); background: var(--surface); }
@@ -354,9 +359,9 @@ canvas { max-width: 100%; }
 }
 .segmented :is(button, a):hover { color: var(--text); background: var(--panel-raised); }
 .segmented :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"], .active) {
-  border-color: #35496c;
-  background: #25344f;
-  color: #d7e3ff;
+  border-color: #544d43;
+  background: #34302b;
+  color: var(--text);
 }
 
 .empty {
@@ -422,10 +427,10 @@ dialog {
   color: var(--text);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
-  box-shadow: 0 18px 64px #02050c99;
+  box-shadow: 0 18px 64px #0009;
   padding: 20px;
 }
-dialog::backdrop { background-color: #030610bb; }
+dialog::backdrop { background-color: #0d0e0fbb; }
 
 .skip-link { position: fixed; z-index: 6; top: 8px; left: 8px; transform: translateY(-180%); }
 .skip-link:focus { transform: translateY(0); }

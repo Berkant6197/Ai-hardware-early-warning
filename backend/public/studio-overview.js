@@ -1,4 +1,5 @@
 import { explainAlert } from './studio-alert-copy.js';
+import { hardwareCase } from './studio-hardware-case.js';
 
 const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 const clock = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -10,31 +11,38 @@ const workloadLabels = {
 const statusLabels = { HEALTHY: 'Sistem sağlıklı', DEGRADED: 'Dikkat gerekiyor', CRITICAL: 'Kritik durum' };
 const stateLabels = { WARNING: 'Uyarı', CRITICAL: 'Kritik', INFO: 'Bilgi' };
 
+const palette = {
+  cpu: '#9fb6cc',
+  gpu: '#86cdb2',
+  ram: '#c0afd8',
+  disk: '#d6b07c',
+};
+
 const components = [
-  { id: 'cpu', name: 'İşlemci', short: 'CPU', color: '#76aaff', key: 'cpuUsagePct', unit: '%', details: [
+  { id: 'cpu', name: 'İşlemci', short: 'CPU', color: palette.cpu, key: 'cpuUsagePct', unit: '%', details: [
     ['Kullanım', 'cpuUsagePct', '%'], ['Sıcaklık', 'cpuTempC', '°C'], ['Frekans', 'cpuFreqMhz', 'MHz'],
   ] },
-  { id: 'gpu', name: 'Ekran kartı', short: 'GPU', color: '#52e1c1', key: 'gpuLoadPct', unit: '%', details: [
+  { id: 'gpu', name: 'Ekran kartı', short: 'GPU', color: palette.gpu, key: 'gpuLoadPct', unit: '%', details: [
     ['Kullanım', 'gpuLoadPct', '%'], ['Sıcaklık', 'gpuTempC', '°C'], ['VRAM', 'gpuVramPct', '%'],
     ['Fan', 'gpuFanPct', '%'], ['Güç', 'gpuPowerW', 'W'],
   ] },
-  { id: 'ram', name: 'Bellek', short: 'RAM', color: '#b59cff', key: 'ramUsagePct', unit: '%', details: [
+  { id: 'ram', name: 'Bellek', short: 'RAM', color: palette.ram, key: 'ramUsagePct', unit: '%', details: [
     ['Kullanım', 'ramUsagePct', '%'], ['Kullanılan', 'ramUsedGb', 'GB'], ['Kapasite', 'ramTotalGb', 'GB'],
   ] },
-  { id: 'disk', name: 'Depolama', short: 'Disk', color: '#ffc977', key: 'diskMaxUsagePct', unit: '%', details: [
+  { id: 'disk', name: 'Depolama', short: 'Disk', color: palette.disk, key: 'diskMaxUsagePct', unit: '%', details: [
     ['En dolu disk bölümü', 'diskMaxUsagePct', '%'], ['Okuma', 'diskReadMbS', 'MB/s'], ['Yazma', 'diskWriteMbS', 'MB/s'],
   ] },
 ];
 
 const seriesByMode = {
   temperature: [
-    { key: 'cpuTempC', label: 'İşlemci', color: '#76aaff', unit: '°C' },
-    { key: 'gpuTempC', label: 'Ekran kartı', color: '#52e1c1', unit: '°C' },
+    { key: 'cpuTempC', label: 'İşlemci', color: palette.cpu, unit: '°C' },
+    { key: 'gpuTempC', label: 'Ekran kartı', color: palette.gpu, unit: '°C' },
   ],
   usage: components.map(({ name: label, color, key, unit }) => ({ label, color, key, unit })),
   disk: [
-    { key: 'diskReadMbS', label: 'Okuma', color: '#76aaff', unit: 'MB/s' },
-    { key: 'diskWriteMbS', label: 'Yazma', color: '#ffc977', unit: 'MB/s' },
+    { key: 'diskReadMbS', label: 'Okuma', color: palette.cpu, unit: 'MB/s' },
+    { key: 'diskWriteMbS', label: 'Yazma', color: palette.disk, unit: 'MB/s' },
   ],
 };
 
@@ -82,6 +90,10 @@ function makePlot(container, { mini = false, domain = 5 * 60_000, signal } = {})
   let mode = 'temperature';
   let cursor = null;
   let layout;
+  const style = getComputedStyle(document.documentElement);
+  const grid = style.getPropertyValue('--line').trim();
+  const axis = style.getPropertyValue('--muted').trim();
+  const crosshair = style.getPropertyValue('--accent').trim();
   canvas.setAttribute('aria-label', 'Donanım zaman serisi grafiği');
   if (!mini) {
     canvas.tabIndex = 0;
@@ -134,10 +146,10 @@ function makePlot(container, { mini = false, domain = 5 * 60_000, signal } = {})
       ctx.textBaseline = 'middle';
       for (let step = 0; step <= 4; step++) {
         const v = min + step / 4 * (max - min);
-        ctx.fillStyle = '#9aacc6';
+        ctx.fillStyle = axis;
         ctx.fillText(number.format(v), 3, y(v));
         ctx.beginPath();
-        ctx.strokeStyle = '#273650';
+        ctx.strokeStyle = grid;
         ctx.moveTo(left, y(v));
         ctx.lineTo(right, y(v));
         ctx.stroke();
@@ -195,7 +207,7 @@ function makePlot(container, { mini = false, domain = 5 * 60_000, signal } = {})
       const reading = points[cursor];
       const marker = x(sampleTime(reading));
       ctx.beginPath();
-      ctx.strokeStyle = '#8eabce';
+      ctx.strokeStyle = crosshair;
       ctx.moveTo(marker, top);
       ctx.lineTo(marker, bottom);
       ctx.stroke();
@@ -247,21 +259,19 @@ function makePlot(container, { mini = false, domain = 5 * 60_000, signal } = {})
   };
 }
 
-function chartPanel(root, context, { small = false, component } = {}) {
+function chartPanel(root, context, { small = false } = {}) {
   const panel = node('section', '', 'panel studio-chart');
   const header = node('div', '', 'studio-panel-head');
   const titles = node('div');
-  titles.append(node('h2', component ? component.name + ' eğilimi' : small ? 'Sıcaklık eğilimi' : 'Sensör akışı'),
+  titles.append(node('h2', small ? 'Sıcaklık eğilimi' : 'Sensör akışı'),
     node('p', small ? 'Son 5 dakika' : 'Son 15 dakika', 'muted'));
   const chart = node('div', '', small ? 'studio-plot studio-plot-short' : 'studio-plot studio-plot-large');
   const options = node('div', '', 'studio-chart-options');
   const modes = node('div', '', 'studio-mode-controls');
   const seriesOptions = node('div', '', 'studio-series-options');
   const plot = makePlot(chart, { domain: (small ? 5 : 15) * 60_000, signal: context.signal });
-  let series = component ? [component.id === 'disk'
-    ? { key: component.key, label: 'Doluluk', color: component.color, unit: '%' }
-    : seriesByMode.usage.find((item) => item.key === component.key)] : seriesByMode.temperature;
-  let mode = component ? 'usage' : 'temperature';
+  let series = seriesByMode.temperature;
+  let mode = 'temperature';
   let last = [];
 
   const renderOptions = () => {
@@ -280,7 +290,7 @@ function chartPanel(root, context, { small = false, component } = {}) {
     }));
   };
 
-  if (!small && !component) {
+  if (!small) {
     for (const [id, label] of Object.entries({ temperature: 'Sıcaklık', usage: 'Kullanım', disk: 'Disk aktarımı' })) {
       const button = routeButton(label, () => {
         mode = id;
@@ -438,49 +448,116 @@ function alertsPanel(root, context) {
   };
 }
 
-function detailPanel(root, context) {
-  const active = components.find((part) => part.id === context.params?.component
-    || part.id === context.params?.get?.('component')) ?? components[0];
-  const columns = node('div', '', 'studio-hardware-columns');
-  const menu = node('nav', '', 'panel studio-hardware-menu');
-  menu.setAttribute('aria-label', 'Donanım bileşenleri');
-  for (const part of components) {
-    const button = routeButton('', () => context.go('donanim', { component: part.id }), 'studio-hardware-button');
-    button.append(node('b', part.short), node('span', part.name));
-    button.setAttribute('aria-current', part === active ? 'true' : 'false');
-    menu.append(button);
-  }
-
+function detailPanel(root, context, pageHeading) {
+  const gpu = components.find(part => part.id === 'gpu');
+  const fan = { id: 'fan', name: 'Kasa fanı', details: [] };
+  const byId = new Map([...components, fan].map(part => [part.id, part]));
+  let active = byId.get(context.params.get('component')) ?? gpu;
+  const requested = context.params.get('casePart');
+  const defaultKey = part => part.id === 'disk' ? 'ssd' : part.id;
+  let key = active.id === 'disk' && requested === 'hdd' ? 'hdd' : defaultKey(active);
+  let latest, alerts, connected;
+  let selectedGpuKey;
+  const columns = node('div', '', 'hardware-case-columns');
+  const diagram = hardwareCase(context, format, (component, selected) => {
+    if (key === selected) return;
+    active = byId.get(component);
+    key = selected;
+    render();
+  });
   const area = node('div', '', 'studio-hardware-stack');
   const card = node('section', '', 'panel studio-hardware-card');
   const heading = node('div', '', 'studio-panel-head');
   const name = node('div');
-  const model = node('p', '', 'muted');
-  name.append(node('h2', active.name), model);
-  heading.append(name, routeButton('Asistana sor ↗', () => context.go('asistan',
-    { question: active.name + ' şu an ne durumda?' })));
-  const list = node('dl', '', 'studio-spec-grid');
-  const fields = active.details.map(([label, key, unit]) => {
-    const group = node('div');
-    const reading = node('dd', '—');
-    group.append(node('dt', label), reading);
-    list.append(group);
-    return { key, unit, reading };
-  });
-  card.append(heading, list);
-  area.append(card);
-  columns.append(menu, area);
+  const kind = node('p', '', 'hardware-detail-kind');
+  const model = node('h2');
+  name.append(kind, model);
+  const askAssistant = routeButton('Asistana sor ↗', () => context.go('asistan',
+    { question: active.name + ' şu an ne durumda?' }));
+  heading.append(name, askAssistant);
+  const adapterSelect = node('select', '', 'hardware-gpu-select');
+  adapterSelect.setAttribute('aria-label', 'Kasa görünümündeki ekran kartı');
+  adapterSelect.addEventListener('change', () => {
+    selectedGpuKey = adapterSelect.value;
+    render();
+  }, { signal: context.signal });
+  const featured = node('dl', '', 'hardware-detail-featured');
+  const specs = node('dl', '', 'hardware-detail-specs');
+  card.append(heading, adapterSelect, featured, specs);
+  pageHeading.append(diagram.status);
+  area.append(diagram.notice, card, diagram.cooling);
+  columns.append(diagram.figure, area);
   root.append(columns);
-  const chart = chartPanel(area, context, { component: active });
+
+  let fieldKey;
+  let fields = [];
+  function render() {
+    const fans = latest?.caseFans ?? [];
+    if (active.id === 'fan' && !fans.length) {
+      active = gpu;
+      key = 'gpu';
+    }
+    const adapters = latest?.gpuAdapters ?? [];
+    const adapter = adapters.find(item => item.adapterKey === selectedGpuKey) ?? adapters[0];
+    const primaryGpu = adapter === adapters[0];
+    const displayed = adapter ? { ...latest, ...adapter } : latest;
+    adapterSelect.hidden = active.id !== 'gpu' || adapters.length < 2;
+    if (!adapterSelect.hidden) {
+      const names = adapters.map((item, index) => item.gpuName ?? `Ekran kartı ${index + 1}`);
+      const options = [...adapterSelect.options];
+      if (options.length !== adapters.length || options.some((option, index) =>
+        option.value !== adapters[index].adapterKey || option.textContent !== names[index])) {
+        adapterSelect.replaceChildren(...adapters.map((item, index) => new Option(names[index], item.adapterKey)));
+      }
+      adapterSelect.value = adapter.adapterKey;
+    }
+    askAssistant.hidden = active.id === 'gpu' && !primaryGpu;
+    card.dataset.part = active.id;
+    kind.textContent = active.name;
+    model.textContent = active.id === 'gpu' ? displayed?.gpuName ?? 'Ekran kartı'
+      : active.id === 'cpu' ? latest?.cpuModel ?? 'İşlemci'
+      : active.id === 'disk' ? 'Depolama ölçümleri' : active.name;
+    const useGpuRpm = active.id === 'gpu' && !Number.isFinite(displayed?.gpuFanPct) && Number.isFinite(displayed?.gpuFanRpm);
+    const signature = active.id === 'fan' ? fans.map(item => item.name).join('|') : useGpuRpm ? 'gpu-rpm' : active.id;
+    if (signature !== fieldKey) {
+      fieldKey = signature;
+      featured.replaceChildren();
+      specs.replaceChildren();
+      const details = active.id === 'fan' ? fans.map((item, index) => [item.name, index, 'RPM']) : active.details;
+      fields = details.map(([label, metric, unit], index) => {
+        if (useGpuRpm && metric === 'gpuFanPct') {
+          metric = 'gpuFanRpm';
+          unit = 'RPM';
+        }
+        const primary = index < 2;
+        const group = node('div');
+        if (unit === '°C') group.dataset.metric = 'temperature';
+        const reading = node('dd', '—');
+        group.append(node('dt', label), reading);
+        const meter = primary && (unit === '%' || unit === '°C') ? node('span', '', 'hardware-detail-meter') : null;
+        if (meter) {
+          meter.setAttribute('aria-hidden', 'true');
+          group.append(meter);
+        }
+        (primary ? featured : specs).append(group);
+        return { metric, unit, reading, meter };
+      });
+      specs.hidden = !specs.childElementCount;
+    }
+    for (const { metric, unit, reading, meter } of fields) {
+      const value = active.id === 'fan' ? fans[metric]?.rpm : displayed?.[metric];
+      reading.textContent = format(value, unit);
+      meter?.style.setProperty('--level', Math.max(0, Math.min(100, value ?? 0)) + '%');
+    }
+    diagram.update(active.id, key, displayed, alerts, connected, primaryGpu);
+  }
 
   return {
-    update(latest, samples) {
-      model.textContent = active.id === 'gpu' ? latest?.gpuName ?? 'Model bilgisi bekleniyor'
-        : latest ? 'Son ölçüm · ' + time(latest.timestampIso, dateTime) : 'Ölçüm bekleniyor';
-      for (const { key, unit, reading } of fields) reading.textContent = format(latest?.[key], unit);
-      chart.update(samples);
+    update(snapshot) {
+      if (latest?.host !== snapshot.latest?.host) selectedGpuKey = undefined;
+      ({ latest, alerts, connected } = snapshot);
+      render();
     },
-    dispose: chart.dispose,
   };
 }
 
@@ -488,7 +565,7 @@ export function mount(root, context) {
   const scope = node('div', '', 'studio-overview');
   root.append(scope);
   const { route, go, signal } = context;
-  const title = { genel: 'Genel Bakış', canli: 'Canlı İzleme', donanim: 'Donanım Detayları' }[route];
+  const title = { genel: 'Genel Bakış', canli: 'Canlı İzleme', donanim: 'Kasa görünümü' }[route];
   const header = node('header', '', 'page-heading studio-overview-heading');
   const area = node('div');
   area.append(node('h1', title));
@@ -511,7 +588,7 @@ export function mount(root, context) {
     chart = chartPanel(scope, context);
     metrics = metricCards(scope, context);
   } else {
-    detail = detailPanel(scope, context);
+    detail = detailPanel(scope, context, header);
   }
 
   let samples = [];
@@ -524,7 +601,6 @@ export function mount(root, context) {
   function updateCharts() {
     chart?.update(samples);
     metrics?.update(latest, samples);
-    detail?.update(latest, samples);
   }
 
   const unsubscribe = context.subscribe((snapshot) => {
@@ -536,6 +612,10 @@ export function mount(root, context) {
         : (workloadLabels[latest.workloadState] ?? 'Güncel telemetri') + ' · ' + time(latest.timestampIso);
     refreshScore?.(snapshot);
     refreshAlerts?.(snapshot.alerts);
+    if (detail) {
+      detail.update(snapshot);
+      return;
+    }
 
     const timestamp = sampleTime(latest);
     const host = latest?.host ?? context.host;
@@ -566,6 +646,5 @@ export function mount(root, context) {
     unsubscribe?.();
     chart?.dispose();
     metrics?.dispose();
-    detail?.dispose();
   };
 }

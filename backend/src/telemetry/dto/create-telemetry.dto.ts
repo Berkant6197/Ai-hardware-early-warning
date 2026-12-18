@@ -69,6 +69,7 @@ export class CreateTelemetryDto {
     vram_usage_percent?: number | null;
     temperature_c?: number | null;
     fan_speed_percent?: number | null;
+    fan_speed_rpm?: number | null;
     power_draw_w?: number | null;
     clock_graphics_mhz?: number | null;
   }>;
@@ -80,6 +81,7 @@ export class CreateTelemetryDto {
     source?: string;
     cpu_temp_c?: number | null;
     cpu_voltage_v?: number | null;
+    fan_rpms?: Array<{ name?: string; rpm?: number }>;
   };
 
   @ApiPropertyOptional({ type: [Object] })
