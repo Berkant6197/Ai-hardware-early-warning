@@ -1,0 +1,358 @@
+{
+  "training": {
+    "days": 434726,
+    "known": 392963,
+    "drives": 2534,
+    "failures": 12
+  },
+  "validation": {
+    "drives": 2650,
+    "days": 230917,
+    "unknown": 33035,
+    "covered": 64446,
+    "failures": 6,
+    "rule": {
+      "issued": 1727,
+      "unverified": 375,
+      "alert_drives": 53,
+      "false_day_drives": 48,
+      "hit_drives": 0,
+      "misses": 6,
+      "recall": 0.0,
+      "true_days": 0,
+      "false_days": 1352,
+      "fpr": 0.006833701470357809,
+      "precision": 0.0,
+      "days_before": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "rule_weekly": {
+      "issued": 283,
+      "unverified": 67,
+      "alert_drives": 53,
+      "false_day_drives": 48,
+      "hit_drives": 0,
+      "misses": 6,
+      "recall": 0.0,
+      "true_days": 0,
+      "false_days": 216,
+      "fpr": 0.0010917747911222534,
+      "precision": 0.0,
+      "days_before": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "ml": {
+      "issued": 802,
+      "unverified": 119,
+      "alert_drives": 33,
+      "false_day_drives": 33,
+      "hit_drives": 1,
+      "misses": 5,
+      "recall": 0.16666666666666666,
+      "true_days": 7,
+      "false_days": 676,
+      "fpr": 0.0034168507351789047,
+      "precision": 0.010248901903367497,
+      "days_before": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "ml_weekly": {
+      "issued": 205,
+      "unverified": 23,
+      "alert_drives": 33,
+      "false_day_drives": 33,
+      "hit_drives": 1,
+      "misses": 5,
+      "recall": 0.16666666666666666,
+      "true_days": 1,
+      "false_days": 181,
+      "fpr": 0.0009148668388570735,
+      "precision": 0.005494505494505495,
+      "days_before": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "hybrid": {
+      "issued": 802,
+      "unverified": 119,
+      "alert_drives": 33,
+      "false_day_drives": 33,
+      "hit_drives": 1,
+      "misses": 5,
+      "recall": 0.16666666666666666,
+      "true_days": 7,
+      "false_days": 676,
+      "fpr": 0.0034168507351789047,
+      "precision": 0.010248901903367497,
+      "days_before": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "hybrid_weekly": {
+      "issued": 205,
+      "unverified": 23,
+      "alert_drives": 33,
+      "false_day_drives": 33,
+      "hit_drives": 1,
+      "misses": 5,
+      "recall": 0.16666666666666666,
+      "true_days": 1,
+      "false_days": 181,
+      "fpr": 0.0009148668388570735,
+      "precision": 0.005494505494505495,
+      "days_before": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "training_group_cv": {
+    "rule": {
+      "issued": 1780,
+      "unverified": 273,
+      "alert_drives": 46,
+      "false_day_drives": 43,
+      "hit_drives": 2,
+      "misses": 10,
+      "recall": 0.16666666666666666,
+      "true_days": 11,
+      "false_days": 1496,
+      "fpr": 0.0038077784565261658,
+      "precision": 0.0072992700729927005,
+      "days_before": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1
+      ]
+    },
+    "ml": {
+      "issued": 669,
+      "unverified": 48,
+      "alert_drives": 150,
+      "false_day_drives": 144,
+      "hit_drives": 0,
+      "misses": 12,
+      "recall": 0.0,
+      "true_days": 0,
+      "false_days": 621,
+      "fpr": 0.0015806353084911423,
+      "precision": 0.0,
+      "days_before": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "hybrid": {
+      "issued": 672,
+      "unverified": 48,
+      "alert_drives": 151,
+      "false_day_drives": 144,
+      "hit_drives": 1,
+      "misses": 11,
+      "recall": 0.08333333333333333,
+      "true_days": 4,
+      "false_days": 620,
+      "fpr": 0.0015780900020362452,
+      "precision": 0.00641025641025641,
+      "days_before": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "early_thresholds": {
+    "ml": -5.1942441790788125,
+    "hybrid": -5.1942441790788125
+  },
+  "early_replay": {
+    "drives": 2650,
+    "days": 230917,
+    "unknown": 33035,
+    "covered": 64446,
+    "failures": 6,
+    "rule": {
+      "issued": 1727,
+      "unverified": 375,
+      "alert_drives": 53,
+      "false_day_drives": 48,
+      "hit_drives": 0,
+      "misses": 6,
+      "recall": 0.0,
+      "true_days": 0,
+      "false_days": 1352,
+      "fpr": 0.006833701470357809,
+      "precision": 0.0,
+      "days_before": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "rule_weekly": {
+      "issued": 283,
+      "unverified": 67,
+      "alert_drives": 53,
+      "false_day_drives": 48,
+      "hit_drives": 0,
+      "misses": 6,
+      "recall": 0.0,
+      "true_days": 0,
+      "false_days": 216,
+      "fpr": 0.0010917747911222534,
+      "precision": 0.0,
+      "days_before": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "ml": {
+      "issued": 2976,
+      "unverified": 428,
+      "alert_drives": 120,
+      "false_day_drives": 111,
+      "hit_drives": 4,
+      "misses": 2,
+      "recall": 0.6666666666666666,
+      "true_days": 24,
+      "false_days": 2524,
+      "fpr": 0.012757590614780406,
+      "precision": 0.009419152276295133,
+      "days_before": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    "ml_weekly": {
+      "issued": 574,
+      "unverified": 94,
+      "alert_drives": 120,
+      "false_day_drives": 111,
+      "hit_drives": 4,
+      "misses": 2,
+      "recall": 0.6666666666666666,
+      "true_days": 4,
+      "false_days": 476,
+      "fpr": 0.0024059481508064474,
+      "precision": 0.008333333333333333,
+      "days_before": [
+        0,
+        2,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "hybrid": {
+      "issued": 2981,
+      "unverified": 430,
+      "alert_drives": 124,
+      "false_day_drives": 114,
+      "hit_drives": 4,
+      "misses": 2,
+      "recall": 0.6666666666666666,
+      "true_days": 24,
+      "false_days": 2527,
+      "fpr": 0.012772754153545994,
+      "precision": 0.009408075264602116,
+      "days_before": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    "hybrid_weekly": {
+      "issued": 579,
+      "unverified": 96,
+      "alert_drives": 124,
+      "false_day_drives": 114,
+      "hit_drives": 4,
+      "misses": 2,
+      "recall": 0.6666666666666666,
+      "true_days": 4,
+      "false_days": 479,
+      "fpr": 0.0024211116895720346,
+      "precision": 0.008281573498964804,
+      "days_before": [
+        0,
+        2,
+        2,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

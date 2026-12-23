@@ -1,0 +1,248 @@
+{
+  "training": {
+    "drives": 4254,
+    "health": 4,
+    "error_growth": 46,
+    "days": [
+      1,
+      250.0,
+      1822
+    ],
+    "start": "2018-11-20",
+    "last": "2024-12-30"
+  },
+  "test": {
+    "drives": 3249,
+    "health": 3,
+    "error_growth": 37,
+    "days": [
+      1,
+      302.0,
+      2169
+    ],
+    "start": "2020-01-01",
+    "last": "2026-01-03"
+  },
+  "metrics": {
+    "health": {
+      "rule": {
+        "issued": 59,
+        "hits": 1,
+        "missed": 2,
+        "unmatched": 58
+      },
+      "ml": {
+        "issued": 20,
+        "hits": 0,
+        "missed": 3,
+        "unmatched": 20
+      },
+      "hybrid": {
+        "issued": 22,
+        "hits": 0,
+        "missed": 3,
+        "unmatched": 22
+      }
+    },
+    "errors": {
+      "rule": {
+        "issued": 59,
+        "hits": 15,
+        "missed": 22,
+        "unmatched": 44
+      },
+      "ml": {
+        "issued": 42,
+        "hits": 15,
+        "missed": 22,
+        "unmatched": 27
+      },
+      "hybrid": {
+        "issued": 50,
+        "hits": 15,
+        "missed": 22,
+        "unmatched": 35
+      }
+    }
+  },
+  "future": {
+    "sample": {
+      "drives": 7,
+      "health": 0,
+      "error_growth": 0,
+      "days": [
+        1,
+        24.0,
+        177
+      ],
+      "start": "2024-12-31",
+      "last": "2025-06-26"
+    },
+    "metrics": {
+      "health": {
+        "rule": {
+          "issued": 0,
+          "hits": 0,
+          "missed": 0,
+          "unmatched": 0
+        },
+        "ml": {
+          "issued": 0,
+          "hits": 0,
+          "missed": 0,
+          "unmatched": 0
+        },
+        "hybrid": {
+          "issued": 0,
+          "hits": 0,
+          "missed": 0,
+          "unmatched": 0
+        }
+      },
+      "errors": {
+        "rule": {
+          "issued": 0,
+          "hits": 0,
+          "missed": 0,
+          "unmatched": 0
+        },
+        "ml": {
+          "issued": 0,
+          "hits": 0,
+          "missed": 0,
+          "unmatched": 0
+        },
+        "hybrid": {
+          "issued": 0,
+          "hits": 0,
+          "missed": 0,
+          "unmatched": 0
+        }
+      }
+    }
+  },
+  "time_replay": {
+    "training": {
+      "drives": 2798,
+      "health": 2,
+      "error_growth": 29,
+      "days": [
+        1,
+        141.0,
+        1423
+      ],
+      "start": "2018-11-20",
+      "last": "2023-05-14"
+    },
+    "test": {
+      "drives": 2835,
+      "health": 2,
+      "error_growth": 26,
+      "days": [
+        1,
+        256.0,
+        955
+      ],
+      "start": "2023-05-16",
+      "last": "2026-01-03"
+    },
+    "metrics": {
+      "health": {
+        "rule": {
+          "issued": 49,
+          "hits": 1,
+          "missed": 1,
+          "unmatched": 48
+        },
+        "ml": {
+          "issued": 3,
+          "hits": 0,
+          "missed": 2,
+          "unmatched": 3
+        },
+        "hybrid": {
+          "issued": 30,
+          "hits": 0,
+          "missed": 2,
+          "unmatched": 30
+        }
+      },
+      "errors": {
+        "rule": {
+          "issued": 49,
+          "hits": 11,
+          "missed": 15,
+          "unmatched": 38
+        },
+        "ml": {
+          "issued": 43,
+          "hits": 11,
+          "missed": 15,
+          "unmatched": 32
+        },
+        "hybrid": {
+          "issued": 47,
+          "hits": 11,
+          "missed": 15,
+          "unmatched": 36
+        }
+      }
+    }
+  },
+  "no_initial_errors": {
+    "sample": {
+      "drives": 3192,
+      "health": 2,
+      "error_growth": 22,
+      "days": [
+        1,
+        301.0,
+        2169
+      ],
+      "start": "2020-01-01",
+      "last": "2026-01-03"
+    },
+    "metrics": {
+      "health": {
+        "rule": {
+          "issued": 2,
+          "hits": 0,
+          "missed": 2,
+          "unmatched": 2
+        },
+        "ml": {
+          "issued": 20,
+          "hits": 0,
+          "missed": 2,
+          "unmatched": 20
+        },
+        "hybrid": {
+          "issued": 18,
+          "hits": 0,
+          "missed": 2,
+          "unmatched": 18
+        }
+      },
+      "errors": {
+        "rule": {
+          "issued": 2,
+          "hits": 0,
+          "missed": 22,
+          "unmatched": 2
+        },
+        "ml": {
+          "issued": 3,
+          "hits": 0,
+          "missed": 22,
+          "unmatched": 3
+        },
+        "hybrid": {
+          "issued": 1,
+          "hits": 0,
+          "missed": 22,
+          "unmatched": 1
+        }
+      }
+    }
+  }
+}

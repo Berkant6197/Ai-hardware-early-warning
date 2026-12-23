@@ -1,0 +1,161 @@
+{
+  "ct": {
+    "threshold": 0.9765407266696189,
+    "first": {
+      "rule": {
+        "events": 34,
+        "hits": 18,
+        "recall": 0.5294117647058824,
+        "false": 31,
+        "negatives": 10260,
+        "alerts_30s_or_more": 11
+      },
+      "conservative": {
+        "events": 34,
+        "hits": 7,
+        "recall": 0.20588235294117646,
+        "false": 27,
+        "negatives": 10260,
+        "alerts_30s_or_more": 4
+      }
+    },
+    "extra": {
+      "rule": {
+        "events": 129,
+        "hits": 79,
+        "recall": 0.6124031007751938,
+        "false": 186,
+        "negatives": 19674,
+        "alerts_30s_or_more": 44
+      },
+      "conservative": {
+        "events": 129,
+        "hits": 14,
+        "recall": 0.10852713178294573,
+        "false": 54,
+        "negatives": 19674,
+        "alerts_30s_or_more": 2
+      }
+    }
+  },
+  "gt": {
+    "threshold": 0.6964170031422308,
+    "first": {
+      "rule": {
+        "events": 24,
+        "hits": 24,
+        "recall": 1.0,
+        "false": 0,
+        "negatives": 6150,
+        "alerts_30s_or_more": 9
+      },
+      "conservative": {
+        "events": 24,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 0,
+        "negatives": 6150,
+        "alerts_30s_or_more": 0
+      }
+    },
+    "extra": {
+      "rule": {
+        "events": 34,
+        "hits": 28,
+        "recall": 0.8235294117647058,
+        "false": 289,
+        "negatives": 14377,
+        "alerts_30s_or_more": 17
+      },
+      "conservative": {
+        "events": 34,
+        "hits": 27,
+        "recall": 0.7941176470588235,
+        "false": 30,
+        "negatives": 14377,
+        "alerts_30s_or_more": 17
+      }
+    }
+  },
+  "ram": {
+    "threshold": 0.9413653798292749,
+    "first": {
+      "rule": {
+        "events": 1,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 28,
+        "negatives": 11501,
+        "alerts_30s_or_more": 0
+      },
+      "conservative": {
+        "events": 1,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 8,
+        "negatives": 11501,
+        "alerts_30s_or_more": 0
+      }
+    },
+    "extra": {
+      "rule": {
+        "events": 35,
+        "hits": 24,
+        "recall": 0.6857142857142857,
+        "false": 267,
+        "negatives": 26078,
+        "alerts_30s_or_more": 10
+      },
+      "conservative": {
+        "events": 35,
+        "hits": 17,
+        "recall": 0.4857142857142857,
+        "false": 105,
+        "negatives": 26078,
+        "alerts_30s_or_more": 7
+      }
+    }
+  },
+  "frameview-1-6": {
+    "threshold": 0.6871109275685655,
+    "first": {
+      "rule": {
+        "events": 15,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 0,
+        "negatives": 61,
+        "alerts_30s_or_more": 0
+      },
+      "conservative": {
+        "events": 15,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 1,
+        "negatives": 61,
+        "alerts_30s_or_more": 0
+      }
+    }
+  },
+  "mangohud": {
+    "threshold": 0.8798517096453816,
+    "first": {
+      "rule": {
+        "events": 5,
+        "hits": 1,
+        "recall": 0.2,
+        "false": 1,
+        "negatives": 61,
+        "alerts_30s_or_more": 0
+      },
+      "conservative": {
+        "events": 5,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 0,
+        "negatives": 61,
+        "alerts_30s_or_more": 0
+      }
+    }
+  }
+}

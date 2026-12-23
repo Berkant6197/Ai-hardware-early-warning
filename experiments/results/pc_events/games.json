@@ -1,0 +1,106 @@
+{
+  "frameview-1-6": {
+    "positive_counts": [
+      68,
+      26,
+      15
+    ],
+    "observations": [
+      226,
+      51,
+      76
+    ],
+    "baseline": {
+      "events": 15,
+      "hits": 0,
+      "recall": 0.0,
+      "false": 0,
+      "negatives": 61,
+      "alerts_30s_or_more": 0
+    },
+    "baseline_limit": 8.299999999999999,
+    "ranking_ceiling_at_baseline_false": 0,
+    "model": "logit",
+    "threshold": 0.6871109275685655,
+    "validation": {
+      "events": 26,
+      "hits": 2,
+      "recall": 0.07692307692307693,
+      "false": 0,
+      "negatives": 25,
+      "alerts_30s_or_more": 0
+    },
+    "test": {
+      "events": 15,
+      "hits": 0,
+      "recall": 0.0,
+      "false": 1,
+      "negatives": 61,
+      "alerts_30s_or_more": 0
+    },
+    "by_device": {
+      "frameview-1-6": {
+        "events": 15,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 1,
+        "negatives": 61,
+        "alerts_30s_or_more": 0
+      }
+    },
+    "source_rows": 112316,
+    "seconds": 548.019589
+  },
+  "mangohud": {
+    "positive_counts": [
+      6,
+      8,
+      5
+    ],
+    "observations": [
+      214,
+      63,
+      66
+    ],
+    "baseline": {
+      "events": 5,
+      "hits": 1,
+      "recall": 0.2,
+      "false": 1,
+      "negatives": 61,
+      "alerts_30s_or_more": 0
+    },
+    "baseline_limit": 7.856949999999999,
+    "ranking_ceiling_at_baseline_false": 0,
+    "model": "logit",
+    "threshold": 0.8798517096453816,
+    "validation": {
+      "events": 8,
+      "hits": 1,
+      "recall": 0.125,
+      "false": 0,
+      "negatives": 55,
+      "alerts_30s_or_more": 0
+    },
+    "test": {
+      "events": 5,
+      "hits": 0,
+      "recall": 0.0,
+      "false": 0,
+      "negatives": 61,
+      "alerts_30s_or_more": 0
+    },
+    "by_device": {
+      "mangohud": {
+        "events": 5,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 0,
+        "negatives": 61,
+        "alerts_30s_or_more": 0
+      }
+    },
+    "source_rows": 3694,
+    "seconds": 369.588318055
+  }
+}

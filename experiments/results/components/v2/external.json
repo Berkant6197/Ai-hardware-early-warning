@@ -1,0 +1,28 @@
+{
+  "ALL": {
+    "nodes": 15,
+    "test": {
+      "events": 105,
+      "caught": 9,
+      "missed": 96,
+      "false_alerts": 1463,
+      "negatives": 94566,
+      "recall": 0.08571428571428572,
+      "precision": 0.006114130434782609,
+      "fpr": 0.015470676564515787
+    }
+  },
+  "CPU_GPU": {
+    "nodes": 15,
+    "test": {
+      "events": 105,
+      "caught": 0,
+      "missed": 105,
+      "false_alerts": 241,
+      "negatives": 94566,
+      "recall": 0.0,
+      "precision": 0.0,
+      "fpr": 0.002548484656218937
+    }
+  }
+}

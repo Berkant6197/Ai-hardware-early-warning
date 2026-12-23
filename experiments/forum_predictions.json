@@ -1,0 +1,296 @@
+[
+  {
+    "label": "heat",
+    "url": "https://www.technopat.net/sosyal/konu/ryzen-5-3600-islemci-isiniyor-ve-bilgisayar-kapaniyor.2918676/",
+    "old": "other",
+    "raw": "heat",
+    "combined": "heat"
+  },
+  {
+    "label": "heat",
+    "url": "https://www.technopat.net/sosyal/konu/bilgisayari-actiktan-sonra-r5-5600-islemci-95-derece-oluyor.2872044/",
+    "old": "other",
+    "raw": "heat",
+    "combined": "heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/sifir-ekran-karti-cok-isiniyor.3869728/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/sistem-bostayken-ekran-karti-85-90-derece.464272/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/ekran-kartim-cok-isiniyor.1285395/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/ekran-karti-hotspot-sicakligi-aninda-110-dereceye-cikiyor.3410094/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/rtx-3060-ti-hotspot-105-dereceye-cikiyor.4150599/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/ekran-karti-bosta-83-dereceyi-goruyor.3121865/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/laptop-ekran-karti-bosta-80-90-derece.2924686/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/ekran-karti-bosta-80-derece.2132386/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "gpu_heat"
+  },
+  {
+    "label": "gpu_heat",
+    "url": "https://www.technopat.net/sosyal/konu/ekran-karti-bosta-78-dereceye-cikiyor.1067433/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "other"
+  },
+  {
+    "label": "black",
+    "url": "https://www.technopat.net/sosyal/konu/oyun-sirasinda-ekran-durduk-yere-siyahlasip-normale-donuyor.3886640/",
+    "old": "other",
+    "raw": "black",
+    "combined": "other"
+  },
+  {
+    "label": "black",
+    "url": "https://www.technopat.net/sosyal/konu/oyun-sirasinda-ekran-gitti-fakat-ses-var.4046131/",
+    "old": "other",
+    "raw": "black",
+    "combined": "black"
+  },
+  {
+    "label": "black",
+    "url": "https://www.technopat.net/sosyal/konu/ekran-gidiyor-ama-ses-kaliyor.1351270/",
+    "old": "other",
+    "raw": "black",
+    "combined": "black"
+  },
+  {
+    "label": "black",
+    "url": "https://www.technopat.net/sosyal/konu/goruntu-gitti-fakat-kasa-calisiyor.1484584/",
+    "old": "other",
+    "raw": "black",
+    "combined": "black"
+  },
+  {
+    "label": "black",
+    "url": "https://www.technopat.net/sosyal/konu/oyun-oynarken-ekran-kapaniyor-ve-siyah-ekran-sonrasi-no-signal-diyor.4066247/",
+    "old": "black",
+    "raw": "black",
+    "combined": "black"
+  },
+  {
+    "label": "black",
+    "url": "https://www.technopat.net/sosyal/konu/monitor-sinyal-yok-hatasi-veriyor.3280306/",
+    "old": "other",
+    "raw": "black",
+    "combined": "black"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/bilgisayarin-ramden-dolayi-mavi-ekran-verdigi-test-edilebilir-mi.3940581/",
+    "old": "other",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/laptop-ram-sok-tak-sonrasi-mavi-ekran-veriyor.3877289/",
+    "old": "memtest",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/ram-yukseltme-sonrasi-mavi-ekran-hatasi-nasil-cozulebilir.3156342/",
+    "old": "memtest",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/ram-yukseltmesi-sonrasi-mavi-ekran.2237884/",
+    "old": "memtest",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/ram-yukseltme-sonrasi-mavi-ekran-hatasi.882552/",
+    "old": "memtest",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/ram-ekleme-sonrasi-mavi-ekran-hatalari.547514/",
+    "old": "memtest",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/xmp-acildiktan-sonra-sistem-yukte-mavi-ekran-veriyor.3427186/",
+    "old": "other",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/xmp-acinca-r3-2200g-sistem-mavi-ekran-hatasi-veriyor.1752581/",
+    "old": "other",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "memtest",
+    "url": "https://www.technopat.net/sosyal/konu/b450m-s2h-v2-xmp-acinca-mavi-ekran-veriyor.2628056/",
+    "old": "other",
+    "raw": "memtest",
+    "combined": "memtest"
+  },
+  {
+    "label": "disk",
+    "url": "https://www.technopat.net/sosyal/konu/format-attiktan-sonra-bory-512gb-ssd-sata-gozukmuyor.4021685/",
+    "old": "other",
+    "raw": "disk",
+    "combined": "disk"
+  },
+  {
+    "label": "disk",
+    "url": "https://www.technopat.net/sosyal/konu/m-2-ssd-sonrasi-sata-hdd-ve-ssd-gorunmuyor.604113/",
+    "old": "disk",
+    "raw": "disk",
+    "combined": "disk"
+  },
+  {
+    "label": "disk",
+    "url": "https://www.technopat.net/sosyal/konu/bios-sata-ssdyi-goruyor-ama-windows-gormuyor.2798089/",
+    "old": "other",
+    "raw": "disk",
+    "combined": "disk"
+  },
+  {
+    "label": "disk",
+    "url": "https://www.technopat.net/sosyal/konu/hddyi-pc-gormuyor.932724/",
+    "old": "other",
+    "raw": "disk",
+    "combined": "disk"
+  },
+  {
+    "label": "disk",
+    "url": "https://www.technopat.net/sosyal/konu/bilgisayar-bir-anda-ssdyi-gormemeye-basladi.1516153/",
+    "old": "other",
+    "raw": "disk",
+    "combined": "disk"
+  },
+  {
+    "label": "disk",
+    "url": "https://www.technopat.net/sosyal/konu/harddisk-bir-anda-kayboldu.1093402/",
+    "old": "other",
+    "raw": "disk",
+    "combined": "disk"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/minidump-nedir-nasil-paylasilir.3817531/",
+    "old": "other",
+    "raw": "black",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/30-000-tlye-sistem-toplama-onerisi.4155350/",
+    "old": "other",
+    "raw": "other",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/25-30-bin-tlye-sistem-toplama-onerisi.4155110/",
+    "old": "other",
+    "raw": "other",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/5-000-tl-sistem-toplama-onerisi.3773487/",
+    "old": "other",
+    "raw": "other",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/9-000-tlye-ekran-karti-onerisi.3672025/",
+    "old": "other",
+    "raw": "other",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/bilgisayar-oyun-oynarken-kapaniyor.3502683/",
+    "old": "other",
+    "raw": "black",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/bilgisayar-oyun-oynarken-bir-anda-kapaniyor.2268841/",
+    "old": "other",
+    "raw": "black",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/islemci-sicakligi-olcme-programlari.3541959/",
+    "old": "other",
+    "raw": "other",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/cpu-sicakligi-icin-program-onerisi.2395825/",
+    "old": "other",
+    "raw": "other",
+    "combined": "other"
+  },
+  {
+    "label": "other",
+    "url": "https://www.technopat.net/sosyal/konu/islemci-ve-ekran-karti-sicakligi-olcme.103215/",
+    "old": "other",
+    "raw": "gpu_heat",
+    "combined": "other"
+  }
+]

@@ -1,0 +1,171 @@
+{
+  "ct": {
+    "events": 129,
+    "windows": 19803,
+    "baseline": {
+      "events": 129,
+      "hits": 79,
+      "recall": 0.6124031007751938,
+      "false": 186,
+      "negatives": 19674,
+      "alerts_30s_or_more": 44
+    },
+    "test": {
+      "events": 129,
+      "hits": 14,
+      "recall": 0.10852713178294573,
+      "false": 54,
+      "negatives": 19674,
+      "alerts_30s_or_more": 2
+    },
+    "ranking_ceiling_at_baseline_false": 72,
+    "devices": {
+      "a15": {
+        "events": 114,
+        "hits": 11,
+        "recall": 0.09649122807017543,
+        "false": 41,
+        "negatives": 6738,
+        "alerts_30s_or_more": 2
+      },
+      "desktop": {
+        "events": 6,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 0,
+        "negatives": 4886,
+        "alerts_30s_or_more": 0
+      },
+      "gl": {
+        "events": 9,
+        "hits": 3,
+        "recall": 0.3333333333333333,
+        "false": 13,
+        "negatives": 8050,
+        "alerts_30s_or_more": 0
+      }
+    }
+  },
+  "gt": {
+    "events": 34,
+    "windows": 14411,
+    "baseline": {
+      "events": 34,
+      "hits": 28,
+      "recall": 0.8235294117647058,
+      "false": 289,
+      "negatives": 14377,
+      "alerts_30s_or_more": 17
+    },
+    "test": {
+      "events": 34,
+      "hits": 30,
+      "recall": 0.8823529411764706,
+      "false": 260,
+      "negatives": 14377,
+      "alerts_30s_or_more": 19
+    },
+    "ranking_ceiling_at_baseline_false": 30,
+    "devices": {
+      "a15": {
+        "events": 27,
+        "hits": 27,
+        "recall": 1.0,
+        "false": 254,
+        "negatives": 7729,
+        "alerts_30s_or_more": 16
+      },
+      "desktop": {
+        "events": 3,
+        "hits": 0,
+        "recall": 0.0,
+        "false": 1,
+        "negatives": 5071,
+        "alerts_30s_or_more": 0
+      },
+      "gl": {
+        "events": 0,
+        "hits": 0,
+        "recall": null,
+        "false": 0,
+        "negatives": 1360,
+        "alerts_30s_or_more": 0
+      },
+      "x556": {
+        "events": 4,
+        "hits": 3,
+        "recall": 0.75,
+        "false": 5,
+        "negatives": 217,
+        "alerts_30s_or_more": 3
+      }
+    }
+  },
+  "ram": {
+    "events": 35,
+    "windows": 26113,
+    "baseline": {
+      "events": 35,
+      "hits": 24,
+      "recall": 0.6857142857142857,
+      "false": 267,
+      "negatives": 26078,
+      "alerts_30s_or_more": 10
+    },
+    "test": {
+      "events": 35,
+      "hits": 29,
+      "recall": 0.8285714285714286,
+      "false": 308,
+      "negatives": 26078,
+      "alerts_30s_or_more": 14
+    },
+    "ranking_ceiling_at_baseline_false": 28,
+    "devices": {
+      "a15": {
+        "events": 9,
+        "hits": 7,
+        "recall": 0.7777777777777778,
+        "false": 86,
+        "negatives": 8523,
+        "alerts_30s_or_more": 4
+      },
+      "desktop": {
+        "events": 0,
+        "hits": 0,
+        "recall": null,
+        "false": 0,
+        "negatives": 5077,
+        "alerts_30s_or_more": 0
+      },
+      "gl": {
+        "events": 0,
+        "hits": 0,
+        "recall": null,
+        "false": 0,
+        "negatives": 8377,
+        "alerts_30s_or_more": 0
+      },
+      "x556": {
+        "events": 26,
+        "hits": 22,
+        "recall": 0.8461538461538461,
+        "false": 222,
+        "negatives": 4101,
+        "alerts_30s_or_more": 10
+      }
+    }
+  },
+  "cc": {
+    "events": 0,
+    "windows": 5080
+  },
+  "gc": {
+    "events": 6,
+    "windows": 6300
+  },
+  "fan": {
+    "events": 0,
+    "windows": 3925
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "weekly": {
+    "events": 11,
+    "caught": 3,
+    "unmatched_within_five_days": 494,
+    "at_least_24h": 3
+  },
+  "time_logit": {
+    "events": 11,
+    "caught": 2,
+    "unmatched_within_five_days": 317,
+    "at_least_24h": 1
+  },
+  "time_trees": {
+    "events": 11,
+    "caught": 0,
+    "unmatched_within_five_days": 384,
+    "at_least_24h": 0
+  },
+  "spatial_logit": {
+    "events": 11,
+    "caught": 3,
+    "unmatched_within_five_days": 291,
+    "at_least_24h": 2
+  },
+  "spatial_trees": {
+    "events": 11,
+    "caught": 2,
+    "unmatched_within_five_days": 363,
+    "at_least_24h": 1
+  }
+}

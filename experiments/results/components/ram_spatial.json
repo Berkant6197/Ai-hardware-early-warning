@@ -1,0 +1,121 @@
+{
+  "validation": {
+    "weekly": {
+      "caught": 5,
+      "events": 26,
+      "false": 1066,
+      "at_least_24h": 4,
+      "no_recent_logs": 12
+    },
+    "time_logit": {
+      "caught": 1,
+      "events": 26,
+      "false": 959,
+      "at_least_24h": 1,
+      "no_recent_logs": 12
+    },
+    "time_trees": {
+      "caught": 4,
+      "events": 26,
+      "false": 959,
+      "at_least_24h": 3,
+      "no_recent_logs": 12
+    },
+    "spatial_logit": {
+      "caught": 1,
+      "events": 26,
+      "false": 959,
+      "at_least_24h": 1,
+      "no_recent_logs": 12
+    },
+    "spatial_trees": {
+      "caught": 2,
+      "events": 26,
+      "false": 959,
+      "at_least_24h": 1,
+      "no_recent_logs": 12
+    }
+  },
+  "selected": "spatial_trees",
+  "limits": [
+    0.7360583085813543,
+    0.8951439751526709,
+    0.7498565791858193,
+    0.9701378705261596,
+    0.6727000032377582
+  ],
+  "original": {
+    "weekly": {
+      "caught": 6,
+      "events": 32,
+      "false": 1119,
+      "at_least_24h": 4,
+      "no_recent_logs": 13
+    },
+    "time_logit": {
+      "caught": 5,
+      "events": 32,
+      "false": 932,
+      "at_least_24h": 2,
+      "no_recent_logs": 8
+    },
+    "time_trees": {
+      "caught": 5,
+      "events": 32,
+      "false": 984,
+      "at_least_24h": 2,
+      "no_recent_logs": 8
+    },
+    "spatial_logit": {
+      "caught": 8,
+      "events": 32,
+      "false": 910,
+      "at_least_24h": 4,
+      "no_recent_logs": 8
+    },
+    "spatial_trees": {
+      "caught": 5,
+      "events": 32,
+      "false": 999,
+      "at_least_24h": 2,
+      "no_recent_logs": 8
+    }
+  },
+  "additional": {
+    "weekly": {
+      "caught": 3,
+      "events": 20,
+      "false": 776,
+      "at_least_24h": 2,
+      "no_recent_logs": 4
+    },
+    "time_logit": {
+      "caught": 6,
+      "events": 20,
+      "false": 674,
+      "at_least_24h": 3,
+      "no_recent_logs": 2
+    },
+    "time_trees": {
+      "caught": 3,
+      "events": 20,
+      "false": 653,
+      "at_least_24h": 1,
+      "no_recent_logs": 2
+    },
+    "spatial_logit": {
+      "caught": 8,
+      "events": 20,
+      "false": 644,
+      "at_least_24h": 3,
+      "no_recent_logs": 2
+    },
+    "spatial_trees": {
+      "caught": 4,
+      "events": 20,
+      "false": 606,
+      "at_least_24h": 2,
+      "no_recent_logs": 2
+    }
+  }
+}
