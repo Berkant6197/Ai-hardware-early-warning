@@ -1,6 +1,7 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({ name: 'telemetry_summaries' })
+@Index(['host', 'windowType', 'windowEndIso'])
 export class TelemetrySummary {
   @PrimaryGeneratedColumn()
   id: number;
@@ -10,7 +11,6 @@ export class TelemetrySummary {
   @Column({ type: 'text', nullable: true })
   deviceWindowKey: string | null;
 
-  @Index()
   @Column({ type: 'varchar', length: 128 })
   host: string;
 
@@ -45,6 +45,9 @@ export class TelemetrySummary {
 
   @Column({ type: 'float', nullable: true })
   cpuTempAvg: number | null;
+
+  @Column({ type: 'float', nullable: true })
+  ramTempAvg: number | null;
 
   @Column({ type: 'float', nullable: true })
   cpuTempMax: number | null;

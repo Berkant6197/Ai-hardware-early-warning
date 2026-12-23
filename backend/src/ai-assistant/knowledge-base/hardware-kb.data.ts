@@ -13,6 +13,18 @@ export interface KnowledgeEntry {
 
 export const HARDWARE_KNOWLEDGE_BASE: KnowledgeEntry[] = [
   {
+    id: 'KB-COOLING-DRIFT',
+    title: 'Benzer güç ve yükte soğutma davranışının değişmesi',
+    component: 'SYSTEM',
+    categories: ['COOLING_DRIFT'],
+    eventIds: [],
+    keywords: ['fan', 'devir', 'aynı güç', 'sıcaklık', 'soğutma', 'watt'],
+    severity: 'WARNING',
+    plainExplanation: 'Cihazın önceki ölçümlerine göre sıcaklık yükselmiş veya benzer fan ayarında devir düşmüş. Uyarıdaki değerler hangi değişimin görüldüğünü gösterir.',
+    technicalRootCause: 'Ortam sıcaklığı, toz, hava akışı, fan profili veya sensör değişikliği olasıdır. Tek başına bu eğilim parça arızası veya kalan ömür göstermez.',
+    recommendedActions: ['Oda sıcaklığını, hava girişlerini ve son fan ayarı değişikliklerini kontrol et. Benzer bir uygulamada tekrar ölç.'],
+  },
+  {
     id: 'KB-WHEA-19',
     title: 'WHEA-Logger Event ID 19 — Düzeltilmiş Donanım Hatası (Erken Uyarı)',
     component: 'CPU',
@@ -21,7 +33,7 @@ export const HARDWARE_KNOWLEDGE_BASE: KnowledgeEntry[] = [
     keywords: ['whea', '19', 'corrected', 'düzeltilmiş', 'cache', 'voltaj', 'overclock', 'mavi ekran'],
     severity: 'WARNING',
     plainExplanation:
-      'İşlemci veya bellek veri yolunda bilgisayarın kendi kendine düzelttiği küçük bir donanım hatası oluştu. Bu kayıt genellikle ciddi arızalardan veya mavi ekrandan günler/haftalar önce ortaya çıkan erken uyarıdır.',
+      'Windows düzeltilmiş bir donanım hatası kaydetti. Tekrarlanıyorsa olayın ayrıntılarını incelemek gerekir. Tek kayıt gelecekte mavi ekran yaşanacağını göstermez.',
     technicalRootCause:
       'CPU L1/L2/L3 önbellek ECC düzeltmesi, yetersiz Vcore/SoC voltajı, agresif XMP/EXPO bellek profili veya anakart VRM ısınması nedeniyle düzeltilmiş Machine Check Exception (MCE).',
     recommendedActions: [
@@ -225,17 +237,29 @@ export const HARDWARE_KNOWLEDGE_BASE: KnowledgeEntry[] = [
     ],
   },
   {
+    id: 'KB-STORAGE-129',
+    title: 'Depolama isteği zaman aşımına uğradı (129)',
+    component: 'DISK',
+    categories: [],
+    eventIds: [129],
+    keywords: ['129', 'stornvme', 'storahci', 'donma', 'zaman aşımı'],
+    severity: 'WARNING',
+    plainExplanation: 'Windows bir depolama isteğine zamanında yanıt alamadı. Bu sırada uygulamalar kısa süreliğine donabilir.',
+    technicalRootCause: 'Depolama yükü, sürücü veya bağlantı sorunları incelenmeli. Tek olay disk arızasını kanıtlamaz.',
+    recommendedActions: ['Önemli dosyalarını yedekle. Tekrarlanırsa disk sağlık raporunu ve üreticinin tanılama aracını kontrol et.'],
+  },
+  {
     id: 'KB-KERNEL-POWER-41',
     title: 'Kernel-Power Event ID 41 — Beklenmedik Güç Kesintisi / Yeniden Başlama',
-    component: 'PSU',
+    component: 'SYSTEM',
     categories: ['WHEA_HARDWARE_ERROR'],
     eventIds: [41],
     keywords: ['kernel-power', '41', 'güç', 'psu', 'kapanma', 'reset', 'ani kapanma'],
     severity: 'CRITICAL',
     plainExplanation:
-      'Bilgisayar düzgün kapatılmadan aniden güç kaybetti veya kilitlenip yeniden başladı. Oyun veya yüksek yük altında oluyorsa güç kaynağı (PSU) yetersiz kalıyor olabilir.',
+      'Windows düzgün kapanmadan yeniden başladı. Bu kayıt tek başına güç kaynağı arızasını veya mavi ekranı doğrulamaz.',
     technicalRootCause:
-      'PSU 12V hattında geçici voltaj düşüşü (OCP/OPP koruması tetiklenmesi), priz/UPS temassızlığı veya sistem kilitlenmesi sonrası hard reset.',
+      'Güç kesintisi, zorla yeniden başlatma veya sistem çökmesi olasıdır. BugCheck kaydı ve hata dökümü incelenmeli.',
     recommendedActions: [
       'Ani kapanmaların özellikle oyun/render gibi yüksek güç tüketimi sırasında olup olmadığını gözlemleyin.',
       'Çoklu priz veya uzatma kablosu yerine doğrudan duvar prizi / kaliteli akım korumalı priz ile test edin.',

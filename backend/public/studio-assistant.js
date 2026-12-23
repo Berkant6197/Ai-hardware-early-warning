@@ -1,9 +1,19 @@
 const prompts = [
   ['Genel sağlık', 'Bilgisayarımda bir sorun var mı?'],
+  ['4 haftalık soğutma', 'Ekran kartım son 4 haftada aynı güçte daha mı sıcak çalışıyor? Fan devri nasıl değişti?'],
+  ['Son RAM uyarısı', 'Bellek (RAM) kullanımı hakkında kaydedilen uyarıları ve ölçümleri açıkla.'],
+  ['Haftalık özet', 'Son 7 günü özetle.'],
+  ['Mavi ekran', 'Neden mavi ekran aldım? Öncesinde belirti var mıydı?'],
+  ['Döküm analizi', 'Son mavi ekran dökümlerini açıkla.'],
+  ['Disk ömrü', 'Diskimin SMART ve aşınma durumu nasıl?'],
+  ['Batarya', 'Batarya sağlığım nasıl?'],
+  ['Tahmin sonuçları', 'Hangi tahminler gerçekleşti?'],
+  ['Kişisel profil', 'Bilgisayarım kendi normaline göre nasıl?'],
+  ['Haftalık ısınma', 'Son 7 gündür bilgisayarım fazla ısınıyor mu?'],
+  ['Soğutma değişimi', 'Aynı güçte eskisinden daha mı sıcak çalışıyor? Fan devri değişti mi?'],
   ['İşlemci sıcaklığı', 'İşlemcim fazla ısınıyor mu?'],
   ['Ekran kartı', 'Ekran kartımın durumu nasıl?'],
   ['Bellek kullanımı', 'RAM kullanımım neden yükseldi?'],
-  ['Haftalık özet', 'Son 7 günü özetle.'],
   ['Disk durumu', 'Diskimde bir problem var mı?'],
   ['Son uyarılar', 'Son uyarıları açıkla.'],
 ];
@@ -11,6 +21,25 @@ const providerNames = { gemini: 'Gemini', 'rag-local': 'Yerel asistan', openai: 
 const formatTime = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
 const formatNumber = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 const storageEvent = 'studio:assistant-history';
+const modeKey = 'studio.assistant.localOnly';
+
+export async function askWithFallback(ctx, body, localOnly) {
+  const ask = async local => {
+    const result = await ctx.api('assistant/chat', {
+      body: local ? { ...body, provider: 'rag-local' } : body,
+      signal: AbortSignal.timeout(local ? 12000 : 17000),
+    });
+    if (typeof result?.answer !== 'string' || !result.answer.trim()) throw new Error('Yanıt boş');
+    return result;
+  };
+  if (localOnly) return ask(true);
+  try {
+    return await ask(false);
+  } catch (error) {
+    if (ctx.signal.aborted) throw error;
+    return ask(true);
+  }
+}
 const star = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2 19.5 12.5 30 16 19.5 19.5 16 30 12.5 19.5 2 16 12.5 12.5 16 2Z" stroke="currentColor" stroke-width="1.5"/><path d="m16 9 1.8 5.2L23 16l-5.2 1.8L16 23l-1.8-5.2L9 16l5.2-1.8L16 9Z" fill="currentColor"/></svg>';
 
 function element(tag, className, text) {
@@ -68,7 +97,11 @@ export function mount(root, ctx) {
           <textarea id="${ctx.compact ? 'drawer-question' : 'studio-question'}" placeholder="Donanımla ilgili bir soru yaz…" rows="1" minlength="2" maxlength="1000" required></textarea>
           <button type="submit" class="button primary">Gönder <span aria-hidden="true">↑</span></button>
         </div>
-        <div class="assistant-form-footer"><small>Her soru cihazın mevcut kayıtlarıyla ayrı değerlendirilir.</small><small aria-hidden="true">Enter ↵</small></div>
+        <div class="assistant-form-footer">
+          <label class="assistant-local"><input type="checkbox"> Yalnızca yerel asistanı kullan</label>
+          <small aria-hidden="true">Enter ↵</small>
+        </div>
+        <small class="assistant-privacy">Otomatik modda soru ve ilgili ölçüm özetleri Gemini’ye gönderilebilir. Kişisel bilgi yazma.</small>
         <p class="assistant-feedback" role="status" hidden></p>
       </form>
     </section>`;
@@ -82,6 +115,26 @@ export function mount(root, ctx) {
   const list = find('.assistant-messages');
   const provider = find('.assistant-provider');
   const feedback = find('.assistant-feedback');
+  const local = find('.assistant-local input');
+  const readMode = () => {
+    try { return localStorage.getItem(modeKey) === '1'; } catch { return false; }
+  };
+  const privacy = find('.assistant-privacy');
+  const syncMode = () => { local.checked = readMode(); privacy.hidden = local.checked; };
+  syncMode();
+  local.addEventListener('change', () => {
+    try {
+      localStorage.setItem(modeKey, local.checked ? '1' : '0');
+      dispatchEvent(new Event(modeKey));
+    } catch { /* Keep the current selection for this panel. */ }
+    privacy.hidden = local.checked;
+    showFeedback(local.checked ? 'Sorular bu bilgisayarda yanıtlanır. İnternet gerekmez.' :
+      'Otomatik modda soru ve ilgili ölçüm özetleri Gemini’ye gönderilebilir. Bağlantı yoksa yerel asistan yanıtlar.');
+  });
+  addEventListener(modeKey, syncMode, {signal:ctx.signal});
+  addEventListener('storage', event => {
+    if (event.key === modeKey) syncMode();
+  }, {signal:ctx.signal});
 
   function resizeEditor() {
     editor.style.height = 'auto';
@@ -144,6 +197,16 @@ export function mount(root, ctx) {
       head.append(copy);
     }
     block.append(head, element('p', 'assistant-text', message.text));
+    if (message.role === 'assistant' && Array.isArray(message.caseSources)) {
+      message.caseSources.forEach((source, index) => {
+        if (!/^https:\/\/(forums\.tomshardware\.com|www\.technopat\.net|www\.reddit\.com|learn\.microsoft\.com)\//.test(source?.url)) return;
+        const link = element('a', 'assistant-source', '[' + (index + 1) + '] ' + source.title);
+        link.href = source.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        block.append(link);
+      });
+    }
     if (message.metrics?.length) {
       const metrics = element('dl', 'assistant-metrics');
       metrics.setAttribute('aria-label', 'Haftalık ölçüm özeti');
@@ -178,7 +241,7 @@ export function mount(root, ctx) {
 
   function requestInProgress(busy) {
     pending = busy;
-    for (const control of [send, newChat, archive]) control.disabled = busy;
+    for (const control of [send, newChat, archive, local]) control.disabled = busy;
     list.setAttribute('aria-busy', String(busy));
   }
 
@@ -195,6 +258,7 @@ export function mount(root, ctx) {
     find('.assistant-prompts').append(button);
   }
   const initialQuestion = ctx.params.get('question');
+  let selectedAlert = Number(ctx.params.get('alertId'));
   if (initialQuestion) editor.value = initialQuestion.slice(0, 1000);
   editor.addEventListener('input', resizeEditor);
   editor.addEventListener('keydown', event => {
@@ -204,6 +268,7 @@ export function mount(root, ctx) {
     }
   });
   newChat.addEventListener('click', () => {
+    selectedAlert = 0;
     current = draft();
     editor.value = '';
     resizeEditor();
@@ -212,6 +277,7 @@ export function mount(root, ctx) {
     editor.focus();
   });
   archive.addEventListener('change', () => {
+    selectedAlert = 0;
     current = history.find(record => record.id === archive.value) || current;
     showFeedback();
     renderConversation();
@@ -232,11 +298,16 @@ export function mount(root, ctx) {
     list.append(typing);
     feed.scrollTop = feed.scrollHeight;
     try {
-      const result = await ctx.api('assistant/chat', { body: { question, ...(ctx.host ? { host: ctx.host } : {}) } });
+      const alertId = question === initialQuestion && selectedAlert > 0 ? selectedAlert : undefined;
+      const localOnly = local.checked;
+      const result = await askWithFallback(ctx,
+        { question, alertId, ...(ctx.host ? {host:ctx.host} : {}) }, localOnly || navigator.onLine === false);
+      selectedAlert = 0;
       if (ctx.signal.aborted) return;
-      if (typeof result?.answer !== 'string' || !result.answer.trim()) throw new Error('Yanıt boş');
+      if (!localOnly && result.provider === 'rag-local') showFeedback('Bu soruyu yerel asistan yanıtladı. Sonraki soruda otomatik mod yeniden denenecek.');
       current.messages.push({
         role: 'assistant', text: result.answer, provider: result.provider, timestamp: Date.now(),
+        caseSources: result.caseSources,
         metrics: summarizeWeek(result.weeklySummary),
       });
       current.messages = current.messages.slice(-40);

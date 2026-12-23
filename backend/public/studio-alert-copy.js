@@ -13,6 +13,8 @@ export function explainAlert(alert) {
   const metrics = alert.metrics ?? {};
   const info = 'Bu gözlem bilgi amaçlıdır. Tek başına bir arıza teşhisi koymaya yetmez.';
   switch (alert.category) {
+    case 'CPU_SATURATION':
+      return { title: alert.title, summary: alert.description, meaning: info, keys: ['cpuUsagePct'] };
     case 'MULTIVARIATE_ZSCORE': {
       const keys = Object.keys(measures).filter(key => Number.isFinite(metrics.zScores?.[key]));
       const labels = keys.map(key => measures[key][0]);
@@ -60,8 +62,8 @@ export function explainAlert(alert) {
             summary: measured('En dolu disk bölümünün doluluğu %', metrics.diskMaxUsagePct, '') +
               'Boş alan azaldığında dosya kaydetme ve güncelleme işlemleri zorlaşabilir.', keys: ['diskMaxUsagePct'] };
     case 'WHEA_HARDWARE_ERROR':
-      return { title: 'Windows bir donanım olayı kaydetti',
-        summary: 'Windows olay günlüğünde donanımla ilgili bir kayıt bulundu. Kaydın kaynağını ve içeriğini aşağıdaki Windows kayıtlarında inceleyebilirsin.', keys: [] };
+      return { title: alert.title || 'Windows bir sistem olayı kaydetti',
+        summary: alert.description || 'Kaydın kaynağını ve içeriğini aşağıdaki Windows kayıtlarında inceleyebilirsin.', keys: [] };
     case 'TEST_NOTIFICATION':
       return { title: 'Deneme bildirimi', summary: 'Bildirimlerin görünüp görünmediğini kontrol etmek için oluşturuldu.', keys: [] };
     default:

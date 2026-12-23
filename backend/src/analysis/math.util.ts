@@ -61,6 +61,7 @@ export function pearsonCorrelation(xs: number[], ys: number[]): number | null {
 
 export interface ParsedExtras {
   gpuClockMhz: number | null;
+  gpuFanRpm: number | null;
   gpuMemoryUtilPct: number | null;
   swapPct: number;
   readIops: number;
@@ -71,6 +72,7 @@ export function parseRawExtras(rawPayloadJson: string | null | undefined): Parse
   if (!rawPayloadJson) {
     return {
       gpuClockMhz: null,
+      gpuFanRpm: null,
       gpuMemoryUtilPct: null,
       swapPct: 0,
       readIops: 0,
@@ -83,6 +85,8 @@ export function parseRawExtras(rawPayloadJson: string | null | undefined): Parse
     return {
       gpuClockMhz:
         typeof gpu0?.clock_graphics_mhz === 'number' ? gpu0.clock_graphics_mhz : null,
+      gpuFanRpm: Number.isFinite(gpu0?.fan_speed_rpm) && gpu0.fan_speed_rpm >= 0
+        ? gpu0.fan_speed_rpm : null,
       gpuMemoryUtilPct:
         typeof gpu0?.memory_util_percent === 'number' ? gpu0.memory_util_percent : null,
       swapPct: typeof raw?.ram?.swap_percent === 'number' ? raw.ram.swap_percent : 0,
@@ -98,6 +102,7 @@ export function parseRawExtras(rawPayloadJson: string | null | undefined): Parse
   } catch {
     return {
       gpuClockMhz: null,
+      gpuFanRpm: null,
       gpuMemoryUtilPct: null,
       swapPct: 0,
       readIops: 0,

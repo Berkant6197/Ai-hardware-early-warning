@@ -4,6 +4,7 @@ import json
 import sqlite3
 import time
 from collections import deque
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
@@ -137,7 +138,7 @@ class OfflineBuffer:
     def __init__(self, db_path: str = BUFFER_DB_PATH) -> None:
         self._db_path = db_path
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(self._db_path) as conn:
+        with closing(sqlite3.connect(self._db_path)) as conn, conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS buffered_telemetry (
@@ -147,27 +148,57 @@ class OfflineBuffer:
                 )
                 """
             )
-            conn.commit()
+            # A separate checkpoint backfills the expanded source list once on upgrade.
+            # The server deduplicates by device, record number and event time.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS windows_event_cursor_v2 (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    record_number INTEGER NOT NULL
+                )
+                """
+            )
+
+    def load_event_cursor(self) -> Optional[int]:
+        with closing(sqlite3.connect(self._db_path)) as conn:
+            row = conn.execute("SELECT record_number FROM windows_event_cursor_v2 WHERE id = 1").fetchone()
+            return row[0] if row else None
+
+    def save_event_cursor(self, record_number: int, payload: Optional[Dict[str, Any]] = None) -> None:
+        """Save the checkpoint and any events it covers in one transaction."""
+        with closing(sqlite3.connect(self._db_path)) as conn, conn:
+            if payload is not None:
+                self._enqueue(conn, payload)
+            conn.execute(
+                """
+                INSERT INTO windows_event_cursor_v2 (id, record_number) VALUES (1, ?)
+                ON CONFLICT(id) DO UPDATE SET record_number = excluded.record_number
+                """,
+                (record_number,),
+            )
+
+    @staticmethod
+    def _enqueue(conn: sqlite3.Connection, payload: Dict[str, Any]) -> None:
+        conn.execute(
+            "INSERT INTO buffered_telemetry (created_at, payload_json) VALUES (?, ?)",
+            (time.time(), json.dumps(payload)),
+        )
 
     def enqueue(self, payload: Dict[str, Any]) -> None:
         """Persist a failed payload locally for later replay."""
-        with sqlite3.connect(self._db_path) as conn:
-            conn.execute(
-                "INSERT INTO buffered_telemetry (created_at, payload_json) VALUES (?, ?)",
-                (time.time(), json.dumps(payload)),
-            )
-            conn.commit()
+        with closing(sqlite3.connect(self._db_path)) as conn, conn:
+            self._enqueue(conn, payload)
 
     def pending_count(self) -> int:
         """Return number of buffered payloads waiting for delivery."""
-        with sqlite3.connect(self._db_path) as conn:
+        with closing(sqlite3.connect(self._db_path)) as conn:
             row = conn.execute("SELECT COUNT(*) FROM buffered_telemetry").fetchone()
             return int(row[0]) if row else 0
 
     def flush(self, send_fn: Callable[[Dict[str, Any]], bool], max_batch: int = 50) -> int:
         """Attempt to deliver buffered payloads in FIFO order; stop on first failure."""
         sent = 0
-        with sqlite3.connect(self._db_path) as conn:
+        with closing(sqlite3.connect(self._db_path)) as conn:
             rows = conn.execute(
                 "SELECT id, payload_json FROM buffered_telemetry ORDER BY id ASC LIMIT ?",
                 (max_batch,),

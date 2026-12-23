@@ -21,6 +21,7 @@ const palette = {
 const components = [
   { id: 'cpu', name: 'İşlemci', short: 'CPU', color: palette.cpu, key: 'cpuUsagePct', unit: '%', details: [
     ['Kullanım', 'cpuUsagePct', '%'], ['Sıcaklık', 'cpuTempC', '°C'], ['Frekans', 'cpuFreqMhz', 'MHz'],
+    ['Fan', 'cpuFanRpm', 'RPM'],
   ] },
   { id: 'gpu', name: 'Ekran kartı', short: 'GPU', color: palette.gpu, key: 'gpuLoadPct', unit: '%', details: [
     ['Kullanım', 'gpuLoadPct', '%'], ['Sıcaklık', 'gpuTempC', '°C'], ['VRAM', 'gpuVramPct', '%'],
@@ -517,8 +518,12 @@ function detailPanel(root, context, pageHeading) {
     model.textContent = active.id === 'gpu' ? displayed?.gpuName ?? 'Ekran kartı'
       : active.id === 'cpu' ? latest?.cpuModel ?? 'İşlemci'
       : active.id === 'disk' ? 'Depolama ölçümleri' : active.name;
-    const useGpuRpm = active.id === 'gpu' && !Number.isFinite(displayed?.gpuFanPct) && Number.isFinite(displayed?.gpuFanRpm);
-    const signature = active.id === 'fan' ? fans.map(item => item.name).join('|') : useGpuRpm ? 'gpu-rpm' : active.id;
+    const useGpuRpm = active.id === 'gpu' && Number.isFinite(displayed?.gpuFanRpm);
+    const useCpuPct = active.id === 'cpu' && !Number.isFinite(displayed?.cpuFanRpm) && Number.isFinite(displayed?.cpuFanPct);
+    const signature = active.id === 'fan' ? fans.map(item => item.name).join('|')
+      : useGpuRpm ? 'gpu-rpm'
+      : useCpuPct ? 'cpu-pct'
+      : active.id;
     if (signature !== fieldKey) {
       fieldKey = signature;
       featured.replaceChildren();
@@ -528,6 +533,10 @@ function detailPanel(root, context, pageHeading) {
         if (useGpuRpm && metric === 'gpuFanPct') {
           metric = 'gpuFanRpm';
           unit = 'RPM';
+        }
+        if (useCpuPct && metric === 'cpuFanRpm') {
+          metric = 'cpuFanPct';
+          unit = '%';
         }
         const primary = index < 2;
         const group = node('div');
@@ -546,7 +555,11 @@ function detailPanel(root, context, pageHeading) {
     }
     for (const { metric, unit, reading, meter } of fields) {
       const value = active.id === 'fan' ? fans[metric]?.rpm : displayed?.[metric];
-      reading.textContent = format(value, unit);
+      const missingFan = (metric === 'gpuFanPct' || metric === 'cpuFanRpm') && !Number.isFinite(value);
+      reading.textContent = missingFan && displayed
+        ? displayed.sensorSource === 'unavailable' ? 'LibreHardwareMonitor bağlantısı yok'
+          : 'Fan sensörü ölçüm bildirmiyor'
+        : format(value, unit);
       meter?.style.setProperty('--level', Math.max(0, Math.min(100, value ?? 0)) + '%');
     }
     diagram.update(active.id, key, displayed, alerts, connected, primaryGpu);

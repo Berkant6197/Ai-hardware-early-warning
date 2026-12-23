@@ -27,6 +27,9 @@ export class TelemetrySnapshot {
   @Column({ type: 'float', nullable: true })
   cpuTempC: number | null;
 
+  @Column({ type: 'float', nullable: true })
+  ramTempC: number | null;
+
   @Column({ type: 'float' })
   ramUsagePct: number;
 

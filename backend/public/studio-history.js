@@ -11,7 +11,9 @@ const periods = [
   ['24 sa', DAY, '1h', 26],
   ['7 gün', 7 * DAY, '1h', 170],
   ['30 gün', 30 * DAY, '1d', 32],
+  ['60 gün', 60 * DAY, '1d', 62],
   ['90 gün', 90 * DAY, '1d', 92],
+  ['1 yıl', 365 * DAY, '1d', 367],
 ];
 const windows = { '1m': MINUTE, '1h': HOUR, '1d': DAY };
 const resolutionNames = { '1m': 'Dakikalık özet', '1h': 'Saatlik özet', '1d': 'Günlük özet' };
@@ -88,7 +90,7 @@ export function mount(root, ctx) {
   const timestampParam = ctx.params?.get?.('timestamp') ?? ctx.params?.timestamp;
   const stamp = Number(timestampParam) || Date.parse(timestampParam);
   let selected = Number.isFinite(stamp) ? Math.max(2, periods.findIndex(([, span]) => Date.now() - stamp <= span)) : 2;
-  if (Number.isFinite(stamp) && Date.now() - stamp > 90 * DAY) selected = periods.length - 1;
+  if (Number.isFinite(stamp) && Date.now() - stamp > 365 * DAY) selected = periods.length - 1;
   let entries = [];
   let events = [];
   let visible = [];

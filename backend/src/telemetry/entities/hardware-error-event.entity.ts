@@ -1,7 +1,7 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 @Entity({ name: 'hardware_error_events' })
-@Unique('UQ_host_record_number', ['host', 'recordNumber'])
+@Unique('UQ_host_record_number_time', ['host', 'recordNumber', 'occurredAtIso'])
 @Index(['host', 'occurredAtMs'])
 export class HardwareErrorEvent {
   @PrimaryGeneratedColumn()

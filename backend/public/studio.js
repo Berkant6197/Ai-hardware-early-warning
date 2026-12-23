@@ -5,11 +5,13 @@ const routes = {
   gecmis: ['Geçmiş ve analiz', 'history', './studio-history.js'],
   uyarilar: ['Uyarı merkezi', 'bell', './studio-alerts.js'],
   raporlar: ['Sağlık raporları', 'report', './studio-alerts.js'],
+  modeller: ['Modeller', 'models', './studio-models.js'],
   asistan: ['Yapay zekâ asistanı', 'spark', './studio-assistant.js'],
   ayarlar: ['Ayarlar', 'settings'],
 };
 
 const paths = {
+  models: 'M3 20h18 M5 16v-4h3v4z M11 16V8h3v8z M17 16V4h3v12z',
   overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   pulse: 'M2 12h5l3-7 4 14 3-7h5',
   chip: 'M7 7h10v10H7z M10 10h4v4h-4z M4 9h3m-3 6h3m10-6h3m-3 6h3M9 4v3m6-3v3m-6 10v3m6-3v3',

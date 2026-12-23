@@ -75,20 +75,23 @@ def get_ram_telemetry() -> Dict[str, Any]:
 
 def get_top_processes(limit: int = 5) -> List[Dict[str, Any]]:
     """Return top processes sorted by memory footprint without raising on protected PIDs."""
-    processes: List[Dict[str, Any]] = []
-    for proc in psutil.process_iter(["pid", "name", "memory_percent", "cpu_percent"]):
+    processes: List[tuple[psutil.Process, Dict[str, Any]]] = []
+    for proc in psutil.process_iter(["pid", "name", "memory_percent", "cpu_percent", "create_time"]):
         try:
             info = proc.info
+            started_at = info.get("create_time")
             processes.append(
-                {
+                (proc, {
                     "pid": info["pid"],
                     "name": info["name"] or "unknown",
+                    "started_at_ms": round(started_at * 1000) if started_at is not None else None,
                     "memory_percent": round(info.get("memory_percent") or 0.0, 2),
                     "cpu_percent": round(info.get("cpu_percent") or 0.0, 2),
-                }
+                })
             )
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             continue
 
-    processes.sort(key=lambda item: (item["memory_percent"], item["cpu_percent"]), reverse=True)
-    return processes[:limit]
+    processes.sort(key=lambda item: (item[1]["memory_percent"], item[1]["cpu_percent"]), reverse=True)
+    # Check selected process identities because psutil caches Process objects across samples.
+    return [info for proc, info in processes[:limit] if proc.is_running()]

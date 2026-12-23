@@ -2,6 +2,11 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 export type AnomalyCategory =
   | 'THERMAL_THROTTLING'
+  | 'REPEATED_HEAT'
+  | 'COOLING_DRIFT'
+  | 'PERSONAL_PATTERN'
+  | 'SMART_HEALTH'
+  | 'BATTERY_WEAR'
   | 'GPU_FAN_FAILURE'
   | 'VRAM_BOTTLENECK'
   | 'RAM_LEAK'

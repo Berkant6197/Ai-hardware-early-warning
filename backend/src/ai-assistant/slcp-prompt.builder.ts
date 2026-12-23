@@ -17,6 +17,7 @@ export interface StructuredReportOutput {
 }
 
 export interface DiagnosticContext {
+  record?: { text: string; component?: string };
   host: string;
   generatedAtIso: string;
   hostProfile: {
@@ -60,6 +61,8 @@ export interface DiagnosticContext {
     underLoadSampleCount: number | null;
     cpuAvg: number;
     cpuMax: number;
+    ramAvg: number;
+    ramMax: number;
     cpuTempMax: number | null;
     gpuTempMax: number | null;
     errorCount: number;

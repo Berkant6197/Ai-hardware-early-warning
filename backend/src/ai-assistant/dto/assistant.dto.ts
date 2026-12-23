@@ -31,6 +31,12 @@ export class GenerateReportDto {
 }
 
 export class ChatQuestionDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  alertId?: number;
+
   @ApiProperty({
     example: 'Bilgisayarımın genel durumu nasıl, ekran kartımda veya diskimde risk var mı?',
   })

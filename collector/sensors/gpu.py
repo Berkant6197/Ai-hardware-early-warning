@@ -5,7 +5,7 @@ import io
 import math
 import re
 import subprocess
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from .hardware_sensors import iter_lhm_nodes
 
@@ -16,6 +16,18 @@ _NVIDIA_SMI_QUERY = (
 )
 
 _AMD_HARDWARE_ID = re.compile(r"/(?:gpu-amd|atigpu)/(\d+)")
+_NVIDIA_HARDWARE_ID = re.compile(r"/gpu-nvidia/\d+")
+_GPU_SENSOR_PREFIXES = ("/gpu-nvidia/", "/gpu-amd/", "/atigpu/", "/gpu-intel/")
+_PLATFORM_GPU_FAN_NAME = re.compile(
+    r"(?:d?gpu|vga|video|graphics)[ _-]*(?:cooling[ _-]*)?fan(?:[ _#-]*\d+)?|"
+    r"fan[ _-]*(?:d?gpu|vga|video|graphics)(?:[ _#-]*\d+)?|"
+    r"(?:d?gpu|vga)[ _#-]*\d+[ _-]*fan",
+    re.I,
+)
+_INTEGRATED_GPU_NAME = re.compile(
+    r"AMD Radeon(?:\(TM\))? Graphics|Intel(?:\(R\))? (?:UHD|HD|Iris(?: Xe)?) Graphics.*",
+    re.I,
+)
 _LHM_VALUE = re.compile(r"([+-]?\d+(?:[.,]\d+)?)\s*(\S+)")
 _MEMORY_UNIT_TO_MB = {
     "B": 1 / 1024**2,
@@ -30,7 +42,8 @@ def _parse_float(value: str) -> Optional[float]:
     if not cleaned or cleaned.startswith("[") or cleaned.upper() in {"N/A", "NAN"}:
         return None
     try:
-        return round(float(cleaned), 2)
+        parsed = float(cleaned)
+        return round(parsed, 2) if math.isfinite(parsed) else None
     except ValueError:
         return None
 
@@ -52,6 +65,7 @@ def _collect_via_nvidia_smi() -> Optional[List[Dict[str, Any]]]:
             text=True,
             timeout=3,
             check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -125,8 +139,9 @@ def _collect_via_gputil() -> List[Dict[str, Any]]:
         return []
 
 
-def _amd_gpu_readings(hardware: Dict[str, Any], hardware_id: str) -> Dict[str, Any]:
-    readings = {}
+def _lhm_gpu_readings(
+    hardware: Dict[str, Any], hardware_id: str
+) -> Iterator[Tuple[str, str, float, str]]:
     for sensor in iter_lhm_nodes(hardware):
         if not str(sensor.get("SensorId") or "").startswith(f"{hardware_id}/"):
             continue
@@ -134,8 +149,36 @@ def _amd_gpu_readings(hardware: Dict[str, Any], hardware_id: str) -> Dict[str, A
         if match:
             value = float(match[1].replace(",", "."))
             if math.isfinite(value):
-                key = (sensor.get("Type"), str(sensor.get("Text") or "").strip().lower())
-                readings[key] = (value, match[2])
+                yield str(sensor.get("Type")), str(sensor.get("Text") or "").strip().lower(), value, match[2]
+
+
+def _nvidia_fan_readings(hardware: Dict[str, Any], hardware_id: str) -> Dict[str, float]:
+    fans: Dict[str, float] = {}
+    for kind, name, value, unit in _lhm_gpu_readings(hardware, hardware_id):
+        if kind == "Fan" and unit.lower() == "rpm" and value >= 0:
+            field = "fan_speed_rpm"
+        elif (
+            kind == "Control"
+            and re.fullmatch(r"(?:gpu(?:\s+fan)?|fan)(?:\s*#?\d+)?", name)
+            and unit == "%"
+            and 0 <= value <= 100
+        ):
+            field = "fan_speed_percent"
+        else:
+            continue
+        fans[field] = max(fans.get(field, 0), value)
+    return fans
+
+
+def _gpu_name_key(name: Any) -> str:
+    return " ".join(str(name or "").casefold().split())
+
+
+def _amd_gpu_readings(hardware: Dict[str, Any], hardware_id: str) -> Dict[str, Any]:
+    readings = {
+        (kind, name): (value, unit)
+        for kind, name, value, unit in _lhm_gpu_readings(hardware, hardware_id)
+    }
 
     def read(kind: str, name: str, unit: str) -> Optional[float]:
         value, actual_unit = readings.get((kind, name), (None, None))
@@ -186,15 +229,45 @@ def _amd_gpu_readings(hardware: Dict[str, Any], hardware_id: str) -> Dict[str, A
     }
 
 
-def get_gpu_telemetry(lhm_snapshot: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-    """Append AMD adapters from the LibreHardwareMonitor snapshot to the NVIDIA list."""
+def get_gpu_telemetry(
+    lhm_snapshot: Optional[Dict[str, Any]] = None,
+    extra_fans: Optional[List[Dict[str, Any]]] = None,
+    extra_controls: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """Use LibreHardwareMonitor fan readings for NVIDIA and collect AMD adapters."""
     nvidia = _collect_via_nvidia_smi()
     if nvidia is None:
         nvidia = _collect_via_gputil()
 
     amd = []
+    platform_gpu_rpm: Optional[float] = None
+    platform_gpu_pct: Optional[float] = None
+    nvidia_sensors: Dict[str, List[Dict[str, float]]] = {}
     for node in iter_lhm_nodes(lhm_snapshot):
+        # Laptops often expose the dedicated GPU fan on the embedded controller / motherboard / OEM node.
+        sensor_id = str(node.get("SensorId") or "").lower()
+        node_text = str(node.get("Text") or "").strip()
+        if (
+            sensor_id
+            and not sensor_id.startswith(_GPU_SENSOR_PREFIXES)
+            and _PLATFORM_GPU_FAN_NAME.fullmatch(node_text)
+        ):
+            node_type = node.get("Type")
+            raw_val = str(node.get("RawValue") or node.get("Value") or "").strip()
+            if node_type == "Fan":
+                match = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*RPM", raw_val, re.I)
+                if match:
+                    platform_gpu_rpm = max(platform_gpu_rpm or 0, float(match[1].replace(",", ".")))
+            elif node_type == "Control":
+                match = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*%", raw_val)
+                if match:
+                    pct = float(match[1].replace(",", "."))
+                    if 0 <= pct <= 100:
+                        platform_gpu_pct = max(platform_gpu_pct or 0, pct)
         hardware_id = str(node.get("HardwareId") or "")
+        if _NVIDIA_HARDWARE_ID.fullmatch(hardware_id):
+            name = _gpu_name_key(node.get("Text"))
+            nvidia_sensors.setdefault(name, []).append(_nvidia_fan_readings(node, hardware_id))
         adapter = _AMD_HARDWARE_ID.fullmatch(hardware_id)
         if adapter:
             amd.append({
@@ -203,4 +276,52 @@ def get_gpu_telemetry(lhm_snapshot: Optional[Dict[str, Any]] = None) -> List[Dic
                 "name": str(node.get("Text") or "AMD GPU").strip(),
                 **_amd_gpu_readings(node, hardware_id),
             })
-    return nvidia + amd
+
+    if platform_gpu_rpm is None and extra_fans:
+        for fan in extra_fans:
+            name = str(fan.get("name") or "").strip()
+            rpm = fan.get("rpm")
+            sensor_id = str(fan.get("sensor_id") or "").lower()
+            if (
+                not sensor_id.startswith(_GPU_SENSOR_PREFIXES)
+                and _PLATFORM_GPU_FAN_NAME.fullmatch(name)
+                and isinstance(rpm, (int, float))
+                and math.isfinite(rpm)
+                and rpm >= 0
+            ):
+                platform_gpu_rpm = max(platform_gpu_rpm or 0, float(rpm))
+
+    if platform_gpu_pct is None and extra_controls:
+        for ctrl in extra_controls:
+            name = str(ctrl.get("name") or "").strip()
+            pct = ctrl.get("percent")
+            sensor_id = str(ctrl.get("sensor_id") or "").lower()
+            if (
+                not sensor_id.startswith(_GPU_SENSOR_PREFIXES)
+                and _PLATFORM_GPU_FAN_NAME.fullmatch(name)
+                and isinstance(pct, (int, float))
+                and math.isfinite(pct)
+                and 0 <= pct <= 100
+            ):
+                platform_gpu_pct = max(platform_gpu_pct or 0, float(pct))
+
+    nvidia_names = [_gpu_name_key(gpu.get("name")) for gpu in nvidia]
+    for gpu, name in zip(nvidia, nvidia_names):
+        matches = nvidia_sensors.get(name, [])
+        # The two APIs can enumerate GPUs in different orders.
+        if name and len(matches) == 1 and nvidia_names.count(name) == 1:
+            for field, value in matches[0].items():
+                if gpu.get(field) is None:
+                    gpu[field] = value
+    adapters = nvidia + amd
+    # Generic Radeon/Intel Graphics are integrated adapters on laptops.
+    discrete = [
+        gpu for gpu in adapters
+        if not _INTEGRATED_GPU_NAME.fullmatch(str(gpu.get("name") or "").strip())
+    ]
+    if len(discrete) == 1:
+        if platform_gpu_rpm is not None and discrete[0].get("fan_speed_rpm") is None:
+            discrete[0]["fan_speed_rpm"] = platform_gpu_rpm
+        if platform_gpu_pct is not None and discrete[0].get("fan_speed_percent") is None:
+            discrete[0]["fan_speed_percent"] = platform_gpu_pct
+    return adapters

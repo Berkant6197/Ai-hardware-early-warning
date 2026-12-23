@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict
 
 import psutil
@@ -18,7 +18,8 @@ from sensors.cpu_ram import (
     get_ram_telemetry,
     get_top_processes,
 )
-from sensors.disk import DiskCollector
+from sensors.disk import DiskCollector, print_probe
+from sensors.diagnostics import DiagnosticsCollector
 from sensors.event_logs import WindowsEventLogCollector
 from sensors.gpu import get_gpu_telemetry
 from sensors.hardware_sensors import ExtendedSensorCollector
@@ -57,6 +58,8 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="Collect a single snapshot and exit")
     parser.add_argument("--count", type=int, default=0, help="Number of snapshots to collect (0 = infinite)")
     parser.add_argument("--dry-run", action="store_true", help="Print telemetry JSON instead of sending to API")
+    parser.add_argument("--probe", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--health", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--simulate",
         choices=VALID_SCENARIOS,
@@ -64,6 +67,9 @@ def main() -> int:
         help="Inject a controlled fault scenario for testing/demos",
     )
     args = parser.parse_args()
+    if args.probe:
+        print_probe(args.health)
+        return 0
 
     max_count = 1 if args.once else args.count
 
@@ -75,41 +81,70 @@ def main() -> int:
 
     host_profile = get_host_profile()
     sensor_collector = ExtendedSensorCollector()
-    event_collector = WindowsEventLogCollector(lookback_seconds=60)
+    event_collector = WindowsEventLogCollector()
+    diagnostics = DiagnosticsCollector() if args.simulate == "none" and not args.dry_run else None
+    initial_report = diagnostics.poll(wait=True) if diagnostics and max_count == 1 else None
     preprocessor = EdgePreprocessor()
-    buffer = OfflineBuffer()
+    buffer = None if args.dry_run else OfflineBuffer()
+    event_cursor = buffer.load_event_cursor() if buffer is not None else None
 
     step = 0
     try:
         while max_count == 0 or step < max_count:
             cycle_start = time.monotonic()
             lhm_snapshot = sensor_collector.read_snapshot()
+            sensors_data = sensor_collector.collect_from_snapshot(lhm_snapshot)
             snapshot: Dict[str, Any] = {
                 "timestamp": datetime.now(timezone.utc).astimezone().isoformat(),
                 "host_profile": host_profile,
                 "cpu": get_cpu_telemetry(),
                 "ram": get_ram_telemetry(),
                 "disk": disk_collector.collect(),
-                "gpu": get_gpu_telemetry(lhm_snapshot),
-                "sensors": sensor_collector.collect_from_snapshot(lhm_snapshot),
+                "gpu": get_gpu_telemetry(
+                    lhm_snapshot,
+                    sensors_data.get("fan_rpms"),
+                    sensors_data.get("fan_controls"),
+                ),
+                "sensors": sensors_data,
                 "top_processes": get_top_processes(limit=5),
-                "hardware_errors": event_collector.collect(),
             }
+            events, next_event_cursor = event_collector.collect(event_cursor)
+            snapshot["hardware_errors"] = events
+            if diagnostics:
+                report = initial_report if max_count == 1 else diagnostics.poll(any(e["event_id"] == 1001 for e in events))
+                if report:
+                    snapshot["diagnostics"] = report
 
             if args.simulate != "none":
                 snapshot = apply_simulation(snapshot, args.simulate, step)
 
-            snapshot["edge_analysis"] = preprocessor.process(snapshot)
+            # Recovered records belong in history, while edge severity describes the current sample.
+            recent_event_cutoff = datetime.fromisoformat(snapshot["timestamp"]) - timedelta(minutes=1)
+            edge_snapshot = {
+                **snapshot,
+                "hardware_errors": [
+                    event for event in snapshot["hardware_errors"]
+                    if datetime.fromisoformat(event["time"]) >= recent_event_cutoff
+                ],
+            }
+            snapshot["edge_analysis"] = preprocessor.process(edge_snapshot)
 
-            if args.dry_run:
+            if buffer is None:
                 print(json.dumps(snapshot, indent=2, ensure_ascii=False))
             else:
+                event_snapshot_queued = False
+                if next_event_cursor is not None and next_event_cursor != event_cursor:
+                    event_snapshot_queued = bool(events)
+                    buffer.save_event_cursor(next_event_cursor, snapshot if event_snapshot_queued else None)
+
                 if buffer.pending_count() > 0:
                     flushed = buffer.flush(lambda p: send_payload(args.api_url, p))
                     if flushed:
                         print(f"[BUFFER] Flushed {flushed} buffered snapshots")
 
-                if send_payload(args.api_url, snapshot):
+                pending_events = buffer.pending_count() if event_snapshot_queued else 0
+                delivered = pending_events == 0 if event_snapshot_queued else send_payload(args.api_url, snapshot)
+                if delivered:
                     sev = snapshot["edge_analysis"]["severity"]
                     cpu = snapshot["cpu"]["usage_percent"]
                     ram = snapshot["ram"]["usage_percent"]
@@ -119,11 +154,13 @@ def main() -> int:
                         f" disk={snapshot['disk'].get('collection_status', 'unknown')}"
                     )
                 else:
-                    buffer.enqueue(snapshot)
+                    if not event_snapshot_queued:
+                        buffer.enqueue(snapshot)
                     print(
                         f"[OFFLINE #{step + 1}] Backend unreachable, queued locally (pending={buffer.pending_count()})"
                     )
 
+            event_cursor = next_event_cursor
             step += 1
             if max_count == 0 or step < max_count:
                 time.sleep(max(0.0, max(0.2, args.interval) - (time.monotonic() - cycle_start)))

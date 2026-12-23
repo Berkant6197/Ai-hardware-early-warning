@@ -1,0 +1,26 @@
+.model-view { display:grid; gap:18px; min-width:0; font-variant-numeric:tabular-nums }
+.model-view .page-heading { margin:0 }
+.model-tabs,.model-section-head { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+.model-section-head { justify-content:space-between; margin-bottom:12px }
+.model-tabs .button[aria-pressed=true] { background:var(--accent); color:var(--bg) }
+.model-view .panel { display:grid; gap:12px; align-content:start }
+.model-view p { line-height:1.55; color:var(--text-soft); margin:0 }
+.model-view .model-note { color:var(--muted); font-size:.87rem }
+.model-view [hidden] { display:none!important }
+.model-pane { display:grid; gap:16px; min-width:0 }
+.model-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr)); gap:13px }
+.model-view .model-number { font-size:1.75rem; font-weight:600; line-height:1.2 }
+.model-view .model-status { color:var(--mint); font-size:.85rem }
+.model-view .model-status.pending { color:var(--amber) }
+.model-view select { border:1px solid var(--line-strong); background:var(--panel-raised); color:var(--text); padding:10px; border-radius:7px; max-width:100%; font:inherit }
+.model-view .model-table { overflow:auto; max-width:100% }
+.model-view table { width:100%; border-collapse:collapse; font-size:.92rem }
+.model-view td,.model-view th { padding:12px 9px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap }
+.model-view th { color:var(--muted); font-weight:500 }
+.model-view td:first-child,.model-view th:first-child { text-align:left; white-space:normal; min-width:136px }
+.model-view meter { width:clamp(55px,12vw,170px); height:12px; vertical-align:middle; margin-right:12px }
+.model-view meter::-webkit-meter-optimum-value { background:var(--cyan) }
+.model-view details summary { cursor:pointer; color:var(--cyan); padding-block:4px }
+.model-view summary + p { margin-top:10px }
+.model-view .model-live { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px }
+.model-view .model-live a { color:var(--cyan) }

@@ -32,3 +32,19 @@ Thumbs.db
 
 # Local presentation materials (not tracked in repo)
 sunum/
+/Teslim/
+/Tez_Posteri_*.pdf
+/Tez_Posteri_*.pptx
+/Tez_Berkant_Arslan_Doldurulmus.*
+/2022_OrnekPoster_Sablonu*.ppt
+
+# Local diagnostic reports, measurements and training artifacts
+*.dmp
+*.sqlite-*
+*.joblib
+/experiments/results/*.md
+!/experiments/results/benchmark_summary.md
+/experiments/results/personal_replay.json
+/experiments/results/components/local_forecasts.json
+/experiments/results/components/pc_and_ram.md
+/experiments/results/pc_events/README.md

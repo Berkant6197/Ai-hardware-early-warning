@@ -139,7 +139,6 @@ export class HealthScoreService {
     if (latest.diskMaxUsagePct > 85) {
       diskScore -= (latest.diskMaxUsagePct - 85) * 1.5;
     }
-    diskScore -= alertPenalty('DISK');
 
     let stabilityScore = 100;
     for (const err of windowErrors) {

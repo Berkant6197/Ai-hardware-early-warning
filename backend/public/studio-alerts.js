@@ -259,6 +259,7 @@ function mountAlerts(root, ctx) {
     actions.append(button('Grafikte aç', () => ctx.go('gecmis', { timestamp: String(timeOf(alert)) })));
     const related = explanation.keys.map((key) => incidentMetricLabel(key)[0]).join(', ');
     actions.append(button('Asistana sor', () => ctx.go('asistan', {
+      alertId: String(alert.id),
       question: (related || componentLabel) + ' hakkında kaydedilen uyarıları ve ölçümleri açıkla.',
     })));
     if (active) {
@@ -304,7 +305,8 @@ function mountAlerts(root, ctx) {
 
   function render() {
     const active = new Set(groups.active.filter((alert) => !isTest(alert)).map((alert) => alert.id));
-    const merged = Array.from(new Map([...loaded, ...groups.history, ...groups.active].map((alert) => [alert.id, alert])).values());
+    const merged = Array.from(new Map([...loaded, ...groups.history, ...groups.active].map((alert) => [alert.id, alert])).values())
+      .filter(alert => alert.category !== 'MULTIVARIATE_ZSCORE' || alert.severity !== 'INFO');
     const critical = merged.filter((alert) => !isTest(alert) && alert.severity === 'CRITICAL').length;
     const stats = [[active.size, 'Aktif uyarı'], [critical, 'Kritik kayıt'], [merged.filter(isTest).length, 'Test bildirimi']];
     totals.replaceChildren(...stats.map(([count, label]) => {
@@ -387,7 +389,49 @@ function mountReports(root, ctx) {
   const list = el('section', 'panel report-archive');
   const detail = el('article', 'panel diagnostic-detail report-detail');
   layout.append(list, detail);
-  root.append(heading, status, layout);
+  const tracking = el('details', 'panel diagnostic-detail');
+  const summary = el('summary', '', 'Cihaz sağlığı ve erken uyarı sonuçları');
+  const content = el('div', 'report-masthead');
+  tracking.append(summary, content);
+  root.append(heading, status, tracking, layout);
+  let loadingTracking = false;
+  tracking.addEventListener('toggle', async () => {
+    if (!tracking.open || loadingTracking) return;
+    loadingTracking = true;
+    content.textContent = 'Ölçümler alınıyor…';
+    try {
+      const query = ctx.host ? '?host=' + encodeURIComponent(ctx.host) : '';
+      const [device, results, profile] = await Promise.all(['diagnostics', 'outcomes', 'personal-profile']
+        .map(name => ctx.api('telemetry/' + name + query)));
+      if (ctx.signal.aborted) return;
+      const body = el('div');
+      body.append(el('h3', '', 'Kişisel kullanım profili'));
+      for (const line of profile.text.split('\n')) body.append(el('p', '', line));
+      body.append(button('Kişisel modeli sor', () => ctx.go('asistan', { question: 'Bilgisayarıma özel hibrit model ne söylüyor?' })));
+      body.append(el('h3', '', 'Disk ve batarya'));
+      if (!device) body.append(el('p', 'muted', 'Henüz tanılama kaydı yok.'));
+      else {
+        body.append(el('small', 'muted', formatted(date, device.measuredAt)));
+        for (const item of [...device.disks, ...device.batteries]) body.append(el('p', '', item.text));
+        if (!device.disks.length) body.append(el('p', 'muted', 'Disk sayaçlarına erişilemedi.'));
+        if (!device.batteries.length) body.append(el('p', 'muted', 'Batarya kapasitesi bildirilmedi.'));
+        body.append(button('Döküm analizini sor', () => ctx.go('asistan', { question: 'Son mavi ekran dökümlerini açıkla.' })));
+      }
+      const c = results.counts;
+      body.append(el('h3', '', 'Erken uyarı takibi'),
+        el('p', '', results.entries.length ? 'Son ' + results.entries.length + ' kayıtta ' + c.hit +
+          ' hedef görüldü, ' + c.miss + ' görülmedi. ' + c.pending + ' takip sürüyor, ' + c.unknown + ' eksik ölçüm var.'
+          : 'Henüz izlenecek tahmin yok.'),
+        el('p', 'muted', 'RAM, GPU sıcaklığı ve VRAM için 10 dakika, disk durumu için 7 gün izlenir. Eşik aşılması tek başına arıza göstermez.'));
+      const labels = { pending: 'İzleniyor', hit: 'Hedef görüldü', miss: 'Hedef görülmedi', unknown: 'Eksik ölçüm' };
+      for (const row of results.entries.slice(0, 10)) {
+        body.append(el('p', '', formatted(date, new Date(Number(row.startMs)).toISOString()) + ' · ' +
+          row.target + ' · ' + labels[row.status] + (row.leadSeconds == null ? '' : ' (' + row.leadSeconds + ' sn sonra)')));
+      }
+      content.replaceChildren(body);
+    } catch { content.textContent = 'Tanılama verileri alınamadı. Yeniden açarak tekrar dene.'; }
+    finally { loadingTracking = false; }
+  });
   let reports = [];
   let selectedId;
   let loading = true;

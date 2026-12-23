@@ -24,6 +24,7 @@
 .assistant-line[data-role=user] .assistant-line-head { color: var(--accent); }
 .assistant-copy { min-height: 26px; padding: 2px 6px; margin-inline-start: auto; font-size: .78rem; }
 .assistant-text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.assistant-source { display: block; margin-top: 8px; color: inherit; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .assistant-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 8px; margin: 12px 0 0; }
 .assistant-metrics div { border-radius: 7px; border: 1px solid var(--line); background: var(--rail); padding: 8px; }
 .assistant-metrics dt { font-size: .75rem; color: var(--muted); }
@@ -35,6 +36,9 @@
 .assistant-input textarea:focus-visible { outline: none; }
 .assistant-input button { flex-shrink: 0; }
 .assistant-form-footer { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); padding-block-start: 8px; }
+.assistant-local { display: inline-flex; align-items: center; gap: 7px; font-size: .85rem; cursor: pointer; }
+.assistant-privacy:not([hidden]) { display:block; color:var(--muted); margin-top:5px; line-height:1.4; }
+.assistant-local input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 .assistant-feedback { color: var(--amber); margin-block-start: 8px; }
 .assistant-typing { display: flex; align-items: center; gap: 5px; padding: 12px 14px; color: var(--muted); }
 .assistant-typing span { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); animation: assistant-dot .85s ease-in-out infinite alternate; }

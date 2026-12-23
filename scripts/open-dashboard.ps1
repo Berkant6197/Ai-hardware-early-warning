@@ -27,14 +27,13 @@ try {
         }
     }
 
-    $edge = @(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ } |
-        ForEach-Object { Join-Path $_ 'Microsoft\Edge\Application\msedge.exe' } |
-        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if ($edge) {
-        Start-Process -FilePath $edge -ArgumentList "--app=$url"
-    } else {
-        Start-Process $url
+    $panel = Join-Path $env:LOCALAPPDATA 'Programs/DonanimIzleyici/panel/DonanimPanel.exe'
+    if (-not (Test-Path -LiteralPath $panel)) {
+        $panel = Get-ChildItem -Path (Join-Path $project 'build/windows/stage-*/app/panel/DonanimPanel.exe') -File |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
     }
+    if (-not $panel) { throw 'Masaustu panelini kurun veya installer/windows/build.ps1 ile derleyin.' }
+    Start-Process -FilePath $panel -ArgumentList '--monitor-port=3001'
 } catch {
     Add-Type -AssemblyName System.Windows.Forms
     [void][System.Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Donanim Izleyici')

@@ -1,0 +1,450 @@
+{
+  "groups": [
+    {
+      "title": "CPU sıcaklığı · 85 °C",
+      "note": "Kişisel PC kayıtlarında 10–70 saniye sonraki eşik aşımı ölçüldü. Aynı cihazların farklı günleri kullanıldı. Olay sayısı fiziksel arıza sayısını göstermez.",
+      "rows": [
+        [
+          "İlk test · Basit kural",
+          18,
+          34,
+          31
+        ],
+        [
+          "İlk test · Lojistik regresyon",
+          7,
+          34,
+          27
+        ],
+        [
+          "İlk test · Sıkı eşik",
+          7,
+          34,
+          27
+        ],
+        [
+          "Ek 24 gün · Basit kural",
+          79,
+          129,
+          186
+        ],
+        [
+          "Ek 24 gün · Lojistik regresyon",
+          14,
+          129,
+          54
+        ],
+        [
+          "Ek 24 gün · Sıkı eşik",
+          14,
+          129,
+          54
+        ]
+      ]
+    },
+    {
+      "title": "GPU sıcaklığı · 80 °C",
+      "note": "Kişisel PC kayıtlarında 10–70 saniye sonraki eşik aşımı ölçüldü. Aynı cihazların farklı günleri kullanıldı. Olay sayısı fiziksel arıza sayısını göstermez.",
+      "rows": [
+        [
+          "İlk test · Basit kural",
+          24,
+          24,
+          0
+        ],
+        [
+          "İlk test · Gradyan artırma",
+          0,
+          24,
+          50
+        ],
+        [
+          "İlk test · Sıkı eşik",
+          0,
+          24,
+          0
+        ],
+        [
+          "Ek 24 gün · Basit kural",
+          28,
+          34,
+          289
+        ],
+        [
+          "Ek 24 gün · Gradyan artırma",
+          30,
+          34,
+          260
+        ],
+        [
+          "Ek 24 gün · Sıkı eşik",
+          27,
+          34,
+          30
+        ]
+      ]
+    },
+    {
+      "title": "RAM kullanımı · %90",
+      "note": "Kişisel PC kayıtlarında 10–70 saniye sonraki eşik aşımı ölçüldü. Aynı cihazların farklı günleri kullanıldı. Olay sayısı fiziksel arıza sayısını göstermez.",
+      "rows": [
+        [
+          "İlk test · Basit kural",
+          0,
+          1,
+          28
+        ],
+        [
+          "İlk test · Gradyan artırma",
+          0,
+          1,
+          36
+        ],
+        [
+          "İlk test · Sıkı eşik",
+          0,
+          1,
+          8
+        ],
+        [
+          "Ek 24 gün · Basit kural",
+          24,
+          35,
+          267
+        ],
+        [
+          "Ek 24 gün · Gradyan artırma",
+          29,
+          35,
+          308
+        ],
+        [
+          "Ek 24 gün · Sıkı eşik",
+          17,
+          35,
+          105
+        ]
+      ]
+    },
+    {
+      "title": "Benzetim · 5 senaryo",
+      "note": "600 örneğin 143’ü belirti içeriyor. F1 ve erken uyarı süresi yalnızca bu benzetim için geçerlidir.",
+      "rows": [
+        [
+          "Statik eşik · F1 0,6049 · 1,2 sn",
+          62,
+          143,
+          0
+        ],
+        [
+          "Isolation Forest · F1 0,5551 · 20,4 sn",
+          63,
+          143,
+          21
+        ],
+        [
+          "Hibrit · F1 0,9896 · 33,6 sn",
+          143,
+          143,
+          3
+        ]
+      ]
+    },
+    {
+      "title": "HDD · 7 günlük arıza",
+      "note": "Backblaze 2014 testinde sabit eşikler kullanıldı. Sonucu bilinmeyen takipler başarı hesabına katılmadı.",
+      "rows": [
+        [
+          "SMART kuralı",
+          887,
+          2153,
+          27745
+        ],
+        [
+          "Makine öğrenmesi",
+          1015,
+          2153,
+          23218
+        ],
+        [
+          "Hibrit",
+          1085,
+          2153,
+          24969
+        ]
+      ]
+    },
+    {
+      "title": "SATA SSD · 7 günlük arıza",
+      "note": "Backblaze testinde yanlış alarmlar disk-gün olarak sayıldı. Aynı disk birden çok gün uyarı verebilir.",
+      "rows": [
+        [
+          "Kural",
+          0,
+          13,
+          6029
+        ],
+        [
+          "Yerel hibrit",
+          6,
+          13,
+          8066
+        ],
+        [
+          "Alibaba destekli hibrit",
+          6,
+          13,
+          8137
+        ]
+      ]
+    },
+    {
+      "title": "NVMe · Ortam hatası artışı",
+      "note": "Sonraki SMART raporunda hedefle eşleşmeyen uyarılar yanlış alarm sütununda gösterilir. Raporlar arasındaki süre sabit değildir.",
+      "rows": [
+        [
+          "SMART kuralı",
+          15,
+          37,
+          44
+        ],
+        [
+          "Makine öğrenmesi",
+          15,
+          37,
+          27
+        ],
+        [
+          "Hibrit",
+          15,
+          37,
+          35
+        ]
+      ]
+    },
+    {
+      "title": "NVMe · Sağlık testi başarısızlığı",
+      "note": "Sonraki SMART raporunda hedefle eşleşmeyen uyarılar yanlış alarm sütununda gösterilir. Raporlar arasındaki süre sabit değildir.",
+      "rows": [
+        [
+          "SMART kuralı",
+          1,
+          3,
+          58
+        ],
+        [
+          "Makine öğrenmesi",
+          0,
+          3,
+          20
+        ],
+        [
+          "Hibrit",
+          0,
+          3,
+          22
+        ]
+      ]
+    },
+    {
+      "title": "RAM · Adres ve banka analizi",
+      "note": "SmartMem sunucu verisi. İki test grubunda 52 arıza var. Doğrulamada Extra Trees seçildi. Lojistik regresyonun avantajı testten sonra görüldü.",
+      "rows": [
+        [
+          "Haftalık model",
+          9,
+          52,
+          1895
+        ],
+        [
+          "Günlük lojistik regresyon",
+          11,
+          52,
+          1606
+        ],
+        [
+          "Adresli lojistik regresyon",
+          16,
+          52,
+          1554
+        ],
+        [
+          "Adresli Extra Trees",
+          9,
+          52,
+          1605
+        ]
+      ]
+    },
+    {
+      "title": "CPU · Önbellek hatası",
+      "note": "Süper bilgisayar kayıtları. Eşikler doğrulama dönemindeki yanlış alarm bütçesine göre seçildi. Bu oranlar PC’ye aktarılamaz.",
+      "rows": [
+        [
+          "Gradyan artırma · %0,5",
+          0,
+          22,
+          2
+        ],
+        [
+          "Extra Trees · %5",
+          13,
+          22,
+          164412
+        ]
+      ]
+    },
+    {
+      "title": "GPU · Xid 48",
+      "note": "Süper bilgisayar kayıtları. Eşikler doğrulama dönemindeki yanlış alarm bütçesine göre seçildi. Bu oranlar PC’ye aktarılamaz.",
+      "rows": [
+        [
+          "Gradyan artırma · %0,5",
+          0,
+          17,
+          8
+        ],
+        [
+          "Lojistik regresyon · %5",
+          0,
+          17,
+          6196
+        ]
+      ]
+    },
+    {
+      "title": "GPU · Sıcaklık ve güç",
+      "note": "Süper bilgisayar kayıtları. Eşikler doğrulama dönemindeki yanlış alarm bütçesine göre seçildi. Bu oranlar PC’ye aktarılamaz.",
+      "rows": [
+        [
+          "Gradyan artırma · %0,5",
+          0,
+          6,
+          0
+        ],
+        [
+          "Gradyan artırma · %5",
+          0,
+          6,
+          0
+        ]
+      ]
+    },
+    {
+      "title": "Marconi100 · Birleşik sıcaklık",
+      "note": "Eğitimde görülmeyen 15 sunucuda bir saat içindeki kritik sistem olayı araştırıldı. Tek bir parçanın arızası doğrulanmadı.",
+      "rows": [
+        [
+          "CPU + GPU + RAM",
+          9,
+          105,
+          1463
+        ],
+        [
+          "CPU + GPU",
+          0,
+          105,
+          241
+        ]
+      ]
+    },
+    {
+      "title": "Oyun · Kare süresi",
+      "note": "120 Hz için 8,33 ms sınırının 0,25–1,25 saniye sonra aşılması araştırıldı. Ölçüm araçlarının örnekleme hızları farklıdır.",
+      "rows": [
+        [
+          "FrameView · Kural",
+          0,
+          15,
+          0
+        ],
+        [
+          "FrameView · Lojistik regresyon",
+          0,
+          15,
+          1
+        ],
+        [
+          "MangoHud · Kural",
+          1,
+          5,
+          1
+        ],
+        [
+          "MangoHud · Lojistik regresyon",
+          0,
+          5,
+          0
+        ]
+      ]
+    }
+  ],
+  "demo": {
+    "part": "GPU",
+    "lastWindowMs": 1797948000000,
+    "referenceDays": 7,
+    "recentDays": 7,
+    "weeks": [
+      {
+        "start": 1795564800000,
+        "end": 1796169600000,
+        "days": 7,
+        "watts": 150,
+        "temp": 65,
+        "rpm": 1500
+      },
+      {
+        "start": 1796169600000,
+        "end": 1796774400000,
+        "days": 7,
+        "watts": 150,
+        "temp": 68,
+        "rpm": 1550
+      },
+      {
+        "start": 1796774400000,
+        "end": 1797379200000,
+        "days": 7,
+        "watts": 150,
+        "temp": 72,
+        "rpm": 1700
+      },
+      {
+        "start": 1797379200000,
+        "end": 1797948000000,
+        "days": 7,
+        "watts": 150,
+        "temp": 78,
+        "rpm": 1900
+      }
+    ],
+    "monthDelta": 13,
+    "monthText": "Son 4 hafta, eskiden yeniye, yaklaşık 150 W düzeyinde: 65 °C (1500 dev/dk) → 68 °C (1550 dev/dk) → 72 °C (1700 dev/dk) → 78 °C (1900 dev/dk). İlk haftadan son haftaya fark +13 °C.",
+    "status": "warning",
+    "before": {
+      "part": "GPU",
+      "device": "demo",
+      "watts": 150,
+      "load": 85,
+      "temp": 65,
+      "rpm": 1500,
+      "control": null
+    },
+    "now": {
+      "part": "GPU",
+      "device": "demo",
+      "watts": 150,
+      "load": 85,
+      "temp": 78,
+      "rpm": 1900,
+      "control": null
+    },
+    "deltaC": 13,
+    "thresholdC": 6,
+    "baselineRpm": null,
+    "recentRpm": null,
+    "heat": true,
+    "fan": false,
+    "text": "Ekran kartı için benzer yükte son 90 günün ilk 7 uygun gününde ortanca sıcaklık 150 W gücünde 65°C, son haftadaki 7 uygun günde 150 W gücünde 78°C. Fark +13°C. Son 4 hafta, eskiden yeniye, yaklaşık 150 W düzeyinde: 65 °C (1500 dev/dk) → 68 °C (1550 dev/dk) → 72 °C (1700 dev/dk) → 78 °C (1900 dev/dk). İlk haftadan son haftaya fark +13 °C. Fan önceden 1500, son dönemde 1900 devir/dakika. Aynı fan yüzdesinde devir kaybını değerlendirmek için yeterli eşleşme yok. Benzer güçte sıcaklık artışı tekrarladı. Oda sıcaklığı, hava akışı ve fan ayarlarını kontrol et. Bu bulgu tek başına parça arızasını kanıtlamaz."
+  }
+}

@@ -8,6 +8,23 @@ import { SUMMARY_WINDOWS, TelemetryService, WindowType } from './telemetry.servi
 export class TelemetryController {
   constructor(private readonly telemetryService: TelemetryService) {}
 
+  @Get('personal-profile')
+  profile(@Query('host') host?: string) {
+    return this.telemetryService.getPersonalProfile(host);
+  }
+
+  @Get('diagnostics')
+  async diagnostics(@Query('host') host?: string) {
+    const device = host || (await this.telemetryService.getLatest())?.host;
+    return device ? this.telemetryService.reliability.get(device) : null;
+  }
+
+  @Get('outcomes')
+  async outcomes(@Query('host') host?: string) {
+    const device = host || (await this.telemetryService.getLatest())?.host;
+    return this.telemetryService.reliability.results(device || 'localhost');
+  }
+
   @Post()
   @ApiOperation({ summary: 'Ingest a hardware telemetry snapshot from the Edge Collector' })
   ingest(@Body() dto: CreateTelemetryDto) {
@@ -19,6 +36,13 @@ export class TelemetryController {
   @ApiQuery({ name: 'host', required: false })
   getLatest(@Query('host') host?: string) {
     return this.telemetryService.getLatest(host);
+  }
+
+  @Get('cooling-profile')
+  @ApiOperation({ summary: 'Compare cooling at similar power and load for this device' })
+  @ApiQuery({ name: 'host', required: false })
+  getCoolingProfile(@Query('host') host?: string) {
+    return this.telemetryService.getCoolingProfile(host);
   }
 
   @Get('history')

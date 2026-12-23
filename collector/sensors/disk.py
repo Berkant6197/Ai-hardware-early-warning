@@ -62,7 +62,10 @@ class DiskCollector:
     def collect(self) -> Dict[str, Any]:
         now = time.monotonic()
         read_health = now >= self._next_health_read
-        command = [sys.executable, str(Path(__file__).resolve()), "--probe"]
+        command = [sys.executable]
+        if not getattr(sys, "frozen", False):
+            command.append(str(Path(__file__).resolve()))
+        command.append("--probe")
         if read_health:
             command.append("--health")
             self._next_health_read = now + 60.0
@@ -138,5 +141,9 @@ class DiskCollector:
         }
 
 
+def print_probe(read_health: bool) -> None:
+    print(json.dumps(DiskCollector()._collect_direct(read_health)))
+
+
 if __name__ == "__main__" and "--probe" in sys.argv:
-    print(json.dumps(DiskCollector()._collect_direct("--health" in sys.argv)))
+    print_probe("--health" in sys.argv)

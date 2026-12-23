@@ -140,15 +140,16 @@ export function hardwareCase(context, format, onSelect) {
 
   function update(component, key, latest, alerts, connected, primaryGpu) {
     const current = connected === true && latest?.dataStatus === 'CURRENT';
-    const thermal = current && primaryGpu
+    const thermal = current
       ? alerts?.active?.filter(alert => thermalCategories.has(alert.category)) ?? [] : [];
-    const alert = thermal.find(alert => alert.severity === 'CRITICAL') ?? thermal.find(alert => alert.severity === 'WARNING');
+    const thermalAlert = thermal.find(alert => alert.severity === 'CRITICAL') ?? thermal.find(alert => alert.severity === 'WARNING');
+    const alert = primaryGpu ? thermalAlert : null;
     const activeAlerts = current
-      ? alerts?.active?.filter(item => item.category !== 'TEST_NOTIFICATION') ?? [] : [];
+      ? alerts?.active?.filter(item => item.category !== 'TEST_NOTIFICATION' && item.component !== 'DISK') ?? [] : [];
     const gpuTone = alert?.severity === 'CRITICAL' ? 'critical' : alert ? 'warning' : 'neutral';
     const isLoaded = latest?.workloadState === 'UNDER_LOAD' || (latest?.gpuLoadPct ?? 0) >= 50;
     const condition = !current ? '' : activeAlerts.some(item => item.severity === 'CRITICAL') ? 'critical'
-      : activeAlerts.some(item => item.severity === 'WARNING') ? 'warning' : isLoaded ? 'load' : 'idle';
+      : thermalAlert ? 'warning' : isLoaded ? 'load' : 'idle';
     status.parentElement.parentElement.dataset.hardwareCondition = condition;
     for (const item of status.children) {
       if (item.dataset.condition === condition) item.setAttribute('aria-current', 'true');
@@ -172,9 +173,9 @@ export function hardwareCase(context, format, onSelect) {
     const caseRpm = latest?.caseFans?.[0]?.rpm;
     const gpuFanPct = latest?.gpuFanPct;
     const gpuFanRpm = latest?.gpuFanRpm;
-    const hasGpuFanPct = Number.isFinite(gpuFanPct);
-    const gpuFanValue = hasGpuFanPct ? gpuFanPct : gpuFanRpm;
-    const gpuFanMotion = hasGpuFanPct ? gpuFanPct : gpuFanRpm / 25;
+    const hasGpuFanRpm = Number.isFinite(gpuFanRpm);
+    const gpuFanValue = hasGpuFanRpm ? gpuFanRpm : gpuFanPct;
+    const gpuFanMotion = hasGpuFanRpm ? gpuFanRpm / 25 : gpuFanPct;
     const readings = {
       fan: [caseRpm, 'RPM'], cpu: [latest?.cpuTempC, '°C'], gpu: [latest?.gpuTempC, '°C'],
       ram: [latest?.ramUsagePct, '%'],
@@ -190,17 +191,22 @@ export function hardwareCase(context, format, onSelect) {
 
     const cpu = component === 'cpu';
     const gpu = component === 'gpu';
-    const fan = cpu ? latest?.cpuFanRpm : gpu ? gpuFanValue : component === 'fan' ? caseRpm : null;
+    const hasCpuFanRpm = Number.isFinite(latest?.cpuFanRpm);
+    const cpuFanValue = hasCpuFanRpm ? latest?.cpuFanRpm : latest?.cpuFanPct;
+    const cpuFanMotion = hasCpuFanRpm ? latest?.cpuFanRpm / 25 : latest?.cpuFanPct;
+    const fan = cpu ? cpuFanValue : gpu ? gpuFanValue : component === 'fan' ? caseRpm : null;
     const temperature = cpu ? latest?.cpuTempC : gpu ? latest?.gpuTempC : null;
-    setTile(fanTile, cpu ? 'İşlemci fanı' : gpu ? 'GPU fanı' : 'Kasa fanı', fan, gpu && hasGpuFanPct ? '%' : 'RPM');
+    const fanUnit = (gpu && !hasGpuFanRpm) || (cpu && !hasCpuFanRpm) ? '%' : 'RPM';
+    setTile(fanTile, cpu ? 'İşlemci fanı' : gpu ? 'GPU fanı' : 'Kasa fanı', fan, fanUnit);
     setTile(tempTile, cpu ? 'İşlemci sıcaklığı' : 'GPU sıcaklığı', temperature, '°C');
     cooling.hidden = fanTile.hidden && tempTile.hidden;
     cooling.dataset.tone = badge.dataset.tone = gpu ? gpuTone : 'neutral';
-    setText(badge, !current ? 'Son kayıt' : conditions.find(([state]) => state === condition)?.[1] ?? 'Canlı');
+    setText(badge, !current ? 'Son kayıt' : gpuTone === 'critical' ? 'Kritik'
+      : gpuTone === 'warning' ? 'Isınma uyarısı' : 'Canlı');
     cooling.style.setProperty('--mercury', String(Math.max(0, Math.min(1, (temperature ?? 0) / 100))));
     setFan(figure, 'gpu', gpuFanMotion, current);
     setFan(figure, 'case', caseRpm / 25, current);
-    setFan(cooling, 'panel', gpu ? gpuFanMotion : fan / 25, current);
+    setFan(cooling, 'panel', gpu ? gpuFanMotion : cpu ? cpuFanMotion : fan / 25, current);
   }
 
   return { figure, status, notice, cooling, update };

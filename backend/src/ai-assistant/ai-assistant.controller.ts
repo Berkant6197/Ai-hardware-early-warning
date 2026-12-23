@@ -45,7 +45,7 @@ export class AiAssistantController {
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'limit', required: false, example: 16 })
   searchKnowledgeBase(@Query('q') q?: string, @Query('limit') limit?: string) {
-    const maxRows = Math.min(50, Math.max(1, Number(limit) || 16));
+    const maxRows = Math.min(100, Math.max(1, Number(limit) || 16));
     return this.ragService.searchKnowledgeBase(q, maxRows);
   }
 }

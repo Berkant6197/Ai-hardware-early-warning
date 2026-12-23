@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<section id="cpu"></section><section id="gpu"></section>
+<script type="module">
+import { mount } from './studio-overview.js';
+
+const rows = FIXTURES;
+const subscribers = {};
+const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+try {
+  for (const part of ['cpu', 'gpu']) {
+    mount(document.getElementById(part), {
+      route: 'donanim', params: new URLSearchParams({ component: part }),
+      signal: new AbortController().signal,
+      subscribe(fn) { subscribers[part] = fn; },
+    });
+  }
+  let checks = 0;
+  for (const row of rows) {
+    for (const part of ['cpu', 'gpu']) {
+      subscribers[part]({ connected: true, latest: row.latest, alerts: { active: [] } });
+      const panel = document.getElementById(part);
+      const label = [...panel.querySelectorAll('.hardware-detail-specs dt')].find(el => el.textContent === 'Fan');
+      const actual = label?.nextElementSibling?.textContent;
+      const rpm = row[part];
+      const want = rpm === null ? 'Fan sensörü ölçüm bildirmiyor' : number.format(rpm) + ' RPM';
+      if (actual !== want) throw Error(row.case + ' ' + part + ': ' + actual + ' (expected ' + want + ')');
+      checks++;
+    }
+  }
+  document.body.textContent = 'PASS ' + checks;
+} catch (error) {
+  document.body.textContent = 'FAIL ' + error.stack;
+}
+</script>

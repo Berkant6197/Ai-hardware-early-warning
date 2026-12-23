@@ -8,11 +8,13 @@ import { AppController } from './app.controller';
 import { AiAssistantModule } from './ai-assistant/ai-assistant.module';
 import { HealthReport } from './ai-assistant/entities/health-report.entity';
 import { AnalysisModule } from './analysis/analysis.module';
+import { CoolingWindow } from './analysis/entities/cooling-window.entity';
 import { AnomalyAlert } from './analysis/entities/anomaly-alert.entity';
 import { HardwareErrorEvent } from './telemetry/entities/hardware-error-event.entity';
 import { TelemetrySnapshot } from './telemetry/entities/telemetry-snapshot.entity';
 import { TelemetrySummary } from './telemetry/entities/telemetry-summary.entity';
 import { TelemetryModule } from './telemetry/telemetry.module';
+import { Diagnostic, Outcome } from './telemetry/entities/diagnostic.entity';
 
 @Module({
   imports: [
@@ -25,6 +27,9 @@ import { TelemetryModule } from './telemetry/telemetry.module';
       useFactory: (config: ConfigService) => {
         const dbType = config.get<string>('DB_TYPE', 'sqlite').toLowerCase();
         const entities = [
+          Diagnostic,
+          Outcome,
+          CoolingWindow,
           TelemetrySnapshot,
           HardwareErrorEvent,
           TelemetrySummary,

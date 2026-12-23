@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsArray, IsObject, IsOptional, IsString } from 'class-validator';
+import type { Diagnostics } from '../entities/diagnostic.entity';
 
 export interface HardwareErrorPayload {
   record_number: number;
@@ -11,6 +12,10 @@ export interface HardwareErrorPayload {
 }
 
 export class CreateTelemetryDto {
+  @IsOptional()
+  @IsObject()
+  diagnostics?: Diagnostics;
+
   @ApiProperty({ example: '2026-11-23T20:00:00+03:00' })
   @IsString()
   timestamp: string;
@@ -80,8 +85,13 @@ export class CreateTelemetryDto {
   sensors?: {
     source?: string;
     cpu_temp_c?: number | null;
+    ram_temp_c?: number | null;
+      cpu_package_power_w?: number | null;
+      cpu_power_sensor_id?: string;
+      cpu_temp_sensor_id?: string;
     cpu_voltage_v?: number | null;
-    fan_rpms?: Array<{ name?: string; rpm?: number }>;
+    fan_rpms?: Array<{ name?: string; rpm?: number; sensor_id?: string }>;
+    fan_controls?: Array<{ name?: string; percent?: number; sensor_id?: string }>;
   };
 
   @ApiPropertyOptional({ type: [Object] })
