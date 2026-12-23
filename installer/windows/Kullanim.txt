@@ -1,0 +1,33 @@
+Donanım İzleyici · Windows x64
+
+Masaüstünden Donanım İzleyici'yi açın. Panel kendi masaüstü
+uygulama penceresinde açılır ve telemetri arka planda devam eder. Ölçümleri durdurmak için
+Başlat menüsündeki Donanım İzleyici'yi durdur kısayolunu kullanın.
+
+Veritabanı ve günlükler %LOCALAPPDATA%\DonanimIzleyici klasöründedir.
+Kaldırma işlemi bu klasördeki geçmiş ölçümleri korur. Asistan bu pakette
+varsayılan olarak yerel bilgi tabanını kullanır ve API anahtarı gerektirmez.
+
+Gemini için Windows kullanıcı ortam değişkenlerinden DONANIM_GEMINI_API_KEY
+değerine kendi API anahtarınızı girin. Oturumu kapatıp yeniden açın.
+Otomatik modda soru ve ilgili ölçüm özetleri Gemini'ye gönderilebilir.
+Bağlantı kurulamazsa yerel asistan yanıt verir. Yalnızca yerel asistanı
+kullanmak için sohbet ekranındaki ilgili kutuyu işaretleyin.
+
+Sensörler
+
+LibreHardwareMonitor izleyiciyle birlikte başlatılır. Zaten açıksa açık
+örnek kullanılır. Yerel sensör sunucusunun adresi 127.0.0.1:8085'tir.
+
+Bazı donanım okumaları yönetici izni ve PawnIO sürücüsü gerektirir.
+PawnIO gerektiğinde resmî yükleyiciyi kullanın:
+https://github.com/namazso/PawnIO.Setup/releases
+Kurulum paketi bu sürücüyü otomatik kurmaz. Sensör desteği donanıma ve
+sürücüye bağlıdır. CPU ve GPU fan satırları bağlantı durumunu veya ölçümün
+bulunmadığını gösterir. Bağlantı yoksa LibreHardwareMonitor'ü çalıştırın ve
+Options > Remote Web Server bölümünden yerel sunucuyu etkinleştirin.
+
+LibreHardwareMonitor 0.9.6, MPL 2.0 altında dağıtılır:
+https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
+Lisans metni sensors\LICENSE.LibreHardwareMonitor dosyasındadır.
+Node.js lisansı runtime\LICENSE dosyasındadır.
